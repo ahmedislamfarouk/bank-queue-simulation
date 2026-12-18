@@ -1,42 +1,98 @@
-# Mini-project: Bank Queuing Simulation (Madadi et al. 2013)
+# Bank Queuing Simulation
 
-Our replication of N. Madadi et al., "Modeling and Simulation of a Bank Queuing System", IEEE CIMSim 2013,
-doi [10.1109/CIMSim.2013.41](https://doi.org/10.1109/CIMSim.2013.41). The paper itself is not in this repo (IEEE copyright).
+A Python rebuild of the bank simulation in N. Madadi et al., *Modeling and Simulation of a Bank Queuing System*,
+IEEE CIMSim 2013 ([doi 10.1109/CIMSim.2013.41](https://doi.org/10.1109/CIMSim.2013.41)).
+Mini-project for Performance Evaluation, Alamein International University. Team: Ahmed, Abdallah, Farah.
 
-AIU Masters, Performance Evaluation. Team: Ahmed, Abdallah, Farah.
+![One simulated day: the current bank (grey) and alternative IV (blue) get the same 142 customers](docs/demo.gif)
 
-## Start here (team review)
-1. `presentation/Bank_Simulation.pdf` - the talk, 24 slides
-2. `presentation/speaker_guide.pdf` - your slides, what to say, likely questions
-3. `demo.mp4` - the 84 s demo video (or run `python3 demo.py`)
-4. `Bank_Report.pdf` - the full report with every number
-5. `Bank_Queue_Simulation.html` - the notebook (opens in any browser, no Python needed)
+*One simulated day. Both banks get the same 142 customers. Left: today's bank with 2 tellers. Right: the paper's
+choice, a third teller and no information table.*
+[Full demo video with explanations (84 s)](docs/demo.mp4)
 
-Things to check and push back on: the three modelling choices the paper does not give us (new counter at 6.92 min,
-breakdowns every 180 min on average with a 12 min repair, same customers across alternatives), the slide split,
-and anything you would say differently. Open an issue or message the group.
+## What we did
+
+1. **Rebuilt the bank** as a discrete-event simulation in plain Python (`bank_sim.py`, standard library only).
+2. **Verified the engine** against the exact M/M/m (Erlang-C) formula: 5 of 5 cases inside the 95% interval.
+3. **Validated it against the paper**: the current bank waits 40.9 ± 5.1 min, the paper reports 39.47.
+4. **Re-ran the paper's four alternatives** over 100 simulated days each, with 95% confidence intervals
+   (the paper used 5 days and no intervals).
+5. **Went past the paper**: how many days are enough, what happens with 10-20% more customers, and staff hours
+   against customer waiting hours.
+
+## Results
+
+| Alternative | Change | Mean wait, ours (100 days) | Paper (5 days) |
+|---|---|---|---|
+| Current | 2 counters and the information table | **40.9 ± 5.1 min** | 39.47 |
+| I | tellers trained, 6.2 and 6.5 min | 25.6 ± 3.5 | 26.36 |
+| II | add counter 1 | 4.4 ± 0.7 | 9.07 |
+| III.a | add counter 1, remove the table | 5.1 ± 0.9 | 9.89 |
+| III.b | as III.a, counter 1 only until 13:00 | 19.9 ± 2.9 | 32.07 |
+| IV | as III.a, every counter to 17:00 | **5.1 ± 0.9** | 10.88 |
+
+![Mean wait per alternative, paper and ours](figures/waits.png)
+
+- The current bank and alternative I match the paper.
+- With a third counter our waits are about half the paper's. The paper never gives the new teller's speed.
+  We use 6.92 min, the mean of the two existing counters. A teller at about 12 min per customer reproduces the
+  paper's 9 min.
+- III.a and IV are the same system for the customers. Only the staff hours differ.
+- IV, the paper's recommendation, still holds with 20% more customers: 12 min, against 86 min for today's bank.
+
+## Checks and extra experiments
+
+| | |
+|---|---|
+| ![Chi-squared test of the arrival data](figures/chi2.png) | ![Simulation against the Erlang-C formula](figures/verification.png) |
+| **Input data.** Chi-squared 10.96 < 12.59, so the gaps between arrivals are exponential (paper: 10.958). | **Verification.** The engine agrees with the exact M/M/m formula in all 5 test cases. |
+| ![Line length over the day](figures/profile.png) | ![Confidence interval against number of days](figures/reps.png) |
+| **The line over the day.** With 2 counters at 99% load the line grows until the ticket machine stops at 16:30. | **How many days.** 5 days give ± 16.7 min. 100 days give ± 5.1 min. |
+| ![Waits over 15 and 30 minutes](figures/tail.png) | ![Mean wait with more customers](figures/growth.png) |
+| **Long waits.** Share of customers who wait over 15 and 30 minutes. | **More customers.** Arrival rates × 1.1 and × 1.2. |
+| ![Staff hours against customer waiting hours](figures/cost.png) | |
+| **Cost.** IV adds about 3 staff hours a day and saves about 79 customer hours of waiting. | |
+
+## Slides
+
+![All 24 slides](docs/slides.png)
+
+## Files
 
 | File | What it is |
 |---|---|
-| `bank_sim.py` | the simulator (standard-library Python, discrete-event loop) |
-| `run_experiments.py` | every experiment -> `results.json` (about 10 s) |
-| `figs.py` | report figures -> `figures/` |
-| `Bank_Queue_Simulation.ipynb` / `.html` | the notebook: the full code with explanations and saved outputs (`make_nb.py` rebuilds it) |
-| `Bank_Report.pdf` | the report (`make_report.py` rebuilds it; every number comes from results.json) |
-| `presentation/Bank_Simulation.pptx` / `.pdf` | the talk, 24 slides, native editable charts (`build_deck.py`) |
-| `presentation/speaker_guide.pdf`, `script.md` | what each of us says, timing, likely questions (`make_guide.py`) |
+| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 24 slides, editable charts |
+| [`presentation/speaker_guide.pdf`](presentation/speaker_guide.pdf) | each slide with who presents it, what to say and likely questions |
+| [`presentation/script.md`](presentation/script.md) | the spoken text only |
+| [`Bank_Report.pdf`](Bank_Report.pdf) | the report, 10 pages |
+| [`Bank_Queue_Simulation.ipynb`](Bank_Queue_Simulation.ipynb) | the notebook: the code explained step by step, with every output |
+| [`bank_sim.py`](bank_sim.py) | the simulator |
+| [`run_experiments.py`](run_experiments.py) | every experiment, writes [`results.json`](results.json) |
+| [`demo.py`](demo.py) | the live demo |
+| `figs.py`, `make_nb.py`, `make_report.py`, `presentation/*.py` | build the figures, notebook, report and slides from `results.json` |
 
-Requirements: Python 3 standard library for the simulator; matplotlib for figures and the demo; jupyter/nbconvert for
-the notebook; LaTeX for the report. The slide builder also needs our course slide helpers (`aiu_style.py`,
-`perf_native.py`), which live outside this repo, so edit the `.pptx` directly if you only want to change a slide.
+Talk split, about 12 minutes: Farah slides 1-7 (the paper and its data), Abdallah 8-15 (the simulator and the
+checks), Ahmed 16-24 (the results).
 
-Rebuild everything: `python3 run_experiments.py && python3 figs.py && python3 make_nb.py && python3 make_report.py && cd presentation && python3 build_deck.py && python3 make_guide.py`
+## Run it
 
-Split: Farah slides 1-7 (paper, data), Abdallah 8-15 (simulator, checks), Ahmed 16-24 (results).
+```bash
+python3 run_experiments.py     # all experiments, about 10 s, writes results.json
+python3 demo.py                # live demo window, space pauses, --plain skips the explanations
+python3 demo.py --b II --seed 6   # any two alternatives, any day
+```
 
-## Live demo
-`python3 demo.py` opens a window: the current bank and alternative IV run side by side on the same 142 customers
-(a typical day, seed 59), one simulated minute per frame. At 8 moments it slows down and freezes for 6 s with a
-callout (breakdown, table closing, peak, the same moment in IV, 16:30, both banks emptying). Space pauses and resumes.
-`--hold 10` keeps each callout longer, `--plain` plays it straight through, `--b II` or `--seed 6` changes the run.
-`demo.mp4` (84 s) is the same run recorded, as a backup if the laptop has no Python.
+The simulator needs only Python 3. Figures and the demo need matplotlib, the notebook needs Jupyter and the report
+needs LaTeX. Full rebuild:
+`python3 run_experiments.py && python3 figs.py && python3 make_nb.py && python3 make_report.py`.
+The slide builders in `presentation/` also need our course slide helpers, which are not in this repo. To change a
+slide, edit the `.pptx`.
+
+## Choices the paper leaves open
+
+These are ours, not the paper's. They are the first things to question.
+
+- **New counter speed**: 6.92 min per customer, the mean of counters 2 and 3.
+- **Breakdowns**: counter 2 fails about every 180 min (exponential), the repair takes 12 min, and a busy teller
+  finishes the current customer first.
+- **Same customers in every alternative** (common random numbers), so differences between alternatives are not luck.
