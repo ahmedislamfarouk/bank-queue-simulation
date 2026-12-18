@@ -34,7 +34,7 @@ How do we know the arrivals are exponential? The authors used a chi-squared good
 
 The paper leaves some things open. Every alternative was run only five times, and no confidence intervals are given. The speed of the new counter is not stated. Cost is a criterion, but no numbers are given. So our goal was to rebuild the model ourselves, check it, run every alternative for a hundred days with intervals, and test what the paper did not. Now Abdallah will show how our simulation works.
 
-## Abdallah: slides 8–15, our simulation and how we checked it (about 4.4 min)
+## Abdallah: slides 8–15, our simulation and how we checked it (about 4.9 min)
 
 **8. Tools**
 
@@ -60,54 +60,58 @@ One simulated day gives one number, and days are very different. Each dot here i
 
 First we check the code. If we switch off the shifts, the priority, the breakdowns and the table, the bank is a plain M/M/m queue, and the Erlang-C formula gives its mean wait exactly. We ran five cases, with one, two and three servers. All five formula values are inside our 95 percent intervals, so the event loop is correct.
 
-**13. Validation**
+**13. Second Implementation**
+
+A formula can only check the plain queue. To check the full bank, with shifts, priority, breakdowns and the table, we built the same bank a second time, with the SimPy library. There, every teller and every customer stream is its own process, and the line is a priority store. It shares no code with our simulator and uses other random numbers. For all six setups the two give the same mean wait within the 95 percent intervals, here over 100 days. Over 3000 days the gap stays under half a minute, for example +0.5 plus or minus 1.3 minutes for the current bank. A mistake would have to be made twice, in two different styles, to survive this.
+
+**14. Validation**
 
 Second, we compare the current bank with the paper. Our mean wait is 40.9 plus or minus 5.1 minutes, and the paper's 39.47 is inside that interval. The queue length matches too. We get 140 customers a day, which is exactly what the paper's arrival rates give. The real bank had 134. Our counters are busier than the paper reports, because we have more customers.
 
-**14. Why the Line Grows**
+**15. Why the Line Grows**
 
-Why is the wait so long? Types one and two alone bring 0.286 customers a minute, and each takes about seven minutes. So two counters are 99 percent busy before any type three customer or breakdown. The line grows all day, to about twenty people when the ticket machine stops, and only then does it shrink.
+Why is the wait so long? Types one and two alone bring 0.286 customers a minute, and each takes about seven minutes. So two counters are 99 percent busy before any type three customer or breakdown. The line grows all day, to about twenty people when the ticket machine stops, and only then does it shrink. Now Ahmed will show why a formula is not enough, and then the results.
 
-**15. Formula or Simulation**
+## Ahmed: slides 16–25, formula or simulation, then the results (about 4.3 min)
 
-Could we skip the simulation and use the M/M/m formula? With two counters at rho 0.99, the steady-state formula says 389 minutes. The simulation says 41. The formula assumes the bank runs forever, but the real bank closes every evening, long before it could reach steady state. With three counters the two agree much better. That is why a one-day simulation is needed. Now Ahmed will show the results.
+**16. Formula or Simulation**
 
-## Ahmed: slides 16–24, the results (about 3.7 min)
+Thank you Abdallah. Could we skip the simulation and use the M/M/m formula? With two counters at rho 0.99, the steady-state formula says 389 minutes. The simulation says 41. The formula assumes the bank runs forever, but the real bank closes every evening, long before it could reach steady state. With three counters the two agree much better. That is why a one-day simulation is needed.
 
-**16. Four Alternatives**
+**17. Four Alternatives**
 
-Thank you Abdallah. These are the four changes from the paper. One, train the tellers so they serve faster. Two, open a third counter. Three, open a third counter and remove the information table, with the new counter open all day or only to one o'clock. Four, the same but every counter on one shift to five o'clock. We ran each one for the same 100 days.
+These are the four changes from the paper. One, train the tellers so they serve faster. Two, open a third counter. Three, open a third counter and remove the information table, with the new counter open all day or only to one o'clock. Four, the same but every counter on one shift to five o'clock. We ran each one for the same 100 days.
 
-**17. Mean Wait**
+**18. Mean Wait**
 
 These are the mean waits, grey for the paper and blue for us with the 95 percent interval. For the current bank and for training we match the paper. With a third counter our waits are about five minutes, half of the paper's. If the new teller needed about twelve minutes per customer, we would get the paper's 9.07, so the paper probably used a slower new teller. We also found that III.a and IV give exactly the same waits: the bank is empty by five anyway, so the shift change only changes the paid hours.
 
-**18. The Line Over the Day**
+**19. The Line Over the Day**
 
 Here is the line over the day for four of the systems. Training slows the growth but does not stop it. Alternative III.b helps in the morning, but the line grows again once counter one leaves at one o'clock. With three counters all day, alternative IV, the line stays near two people.
 
-**19. Long Waits**
+**20. Long Waits**
 
 The mean hides the long waits that customers remember. Today 61 percent of customers wait more than fifteen minutes and 46 percent more than thirty. With alternative IV only 11 percent wait more than fifteen minutes.
 
-**20. How Many Days**
+**21. How Many Days**
 
 The paper used five runs. How precise is that? We took the first R of our days for the current bank. With five days the 95 percent interval is plus or minus 17 minutes, so two alternatives one minute apart cannot be ranked. With a hundred days it is plus or minus 5. The interval shrinks like one over root R.
 
-**21. More Customers**
+**22. More Customers**
 
 The paper does not ask what happens if the bank gets busier. We raised every arrival rate by ten and twenty percent. The current bank goes from 41 to 86 minutes. Alternative IV only goes to 12, so the recommendation holds.
 
-**22. Staff Time and Waiting**
+**23. Staff Time and Waiting**
 
 Finally cost. The paper gives no prices, but we can count hours. Today the bank pays 20 staff hours a day, and its customers wait 91 hours in total. Alternative IV adds about 3 staff hours and removes about 79 customer hours of waiting. Alternative II pays more for almost no further gain, because it keeps the table.
 
-**23. Conclusion**
+**24. Conclusion**
 
-To conclude. Our Python simulation matches the exact formula and reproduces the paper's current bank. Two counters run at 99 percent, which is why the line grows all day. A third counter cuts the wait to about five minutes. Five runs are too few to rank close alternatives. And we agree with the paper: alternative IV is the best choice. Thank you, we are happy to take questions.
+To conclude. Our Python simulation matches the exact formula, agrees with a second model built in SimPy, and reproduces the paper's current bank. Two counters run at 99 percent, which is why the line grows all day. A third counter cuts the wait to about five minutes. Five runs are too few to rank close alternatives. And we agree with the paper: alternative IV is the best choice. Thank you, we are happy to take questions.
 
-**24. References**
+**25. References**
 
 These are our sources.
 
-Total: 1541 words, about 11.9 minutes.
+Total: 1676 words, about 12.9 minutes.

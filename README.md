@@ -4,6 +4,9 @@ A Python rebuild of the bank simulation in N. Madadi et al., *Modeling and Simul
 IEEE CIMSim 2013 ([doi 10.1109/CIMSim.2013.41](https://doi.org/10.1109/CIMSim.2013.41)).
 Mini-project for Performance Evaluation, Alamein International University. Team: Ahmed, Abdallah, Farah.
 
+**[Try it in your browser](https://ahmedislamfarouk.github.io/bank-queue-simulation/)**: change the tellers, the
+customers and the breakdowns, then watch a day or run 100 days. Nothing to install.
+
 ![One simulated day: the current bank (grey) and alternative IV (blue) get the same 142 customers](docs/demo.gif)
 
 *One simulated day. Both banks get the same 142 customers. Left: today's bank with 2 tellers. Right: the paper's
@@ -14,6 +17,7 @@ choice, a third teller and no information table.*
 
 1. **Rebuilt the bank** as a discrete-event simulation in plain Python (`bank_sim.py`, standard library only).
 2. **Verified the engine** against the exact M/M/m (Erlang-C) formula: 5 of 5 cases inside the 95% interval.
+   Then **built the bank a second time with SimPy**, sharing no code, and got the same waits for all six setups.
 3. **Validated it against the paper**: the current bank waits 40.9 ± 5.1 min, the paper reports 39.47.
 4. **Re-ran the paper's four alternatives** over 100 simulated days each, with 95% confidence intervals
    (the paper used 5 days and no intervals).
@@ -42,6 +46,14 @@ choice, a third teller and no information table.*
 
 ## Checks and extra experiments
 
+![Our simulator against the independent SimPy model](figures/crosscheck.png)
+
+**Second implementation.** `bank_simpy.py` builds the same bank with SimPy: every teller and customer stream is a
+process and the line is a priority store. It shares no code with `bank_sim.py` and uses other random numbers. Over
+100 days the intervals overlap for all six setups. Over 3000 days the gap is under half a minute and inside its own 95%
+interval every time (`crosscheck.py`).
+
+
 | | |
 |---|---|
 | ![Chi-squared test of the arrival data](figures/chi2.png) | ![Simulation against the Erlang-C formula](figures/verification.png) |
@@ -55,24 +67,26 @@ choice, a third teller and no information table.*
 
 ## Slides
 
-![All 24 slides](docs/slides.png)
+![All 25 slides](docs/slides.png)
 
 ## Files
 
 | File | What it is |
 |---|---|
-| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 24 slides, editable charts |
+| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 25 slides, editable charts |
 | [`presentation/speaker_guide.pdf`](presentation/speaker_guide.pdf) | each slide with who presents it, what to say and likely questions |
 | [`presentation/script.md`](presentation/script.md) | the spoken text only |
-| [`Bank_Report.pdf`](Bank_Report.pdf) | the report, 10 pages |
+| [`Bank_Report.pdf`](Bank_Report.pdf) | the report, 11 pages |
 | [`Bank_Queue_Simulation.ipynb`](Bank_Queue_Simulation.ipynb) | the notebook: the code explained step by step, with every output |
 | [`bank_sim.py`](bank_sim.py) | the simulator |
 | [`run_experiments.py`](run_experiments.py) | every experiment, writes [`results.json`](results.json) |
+| [`bank_simpy.py`](bank_simpy.py), [`crosscheck.py`](crosscheck.py) | the independent SimPy model and the comparison, writes [`crosscheck.json`](crosscheck.json) |
 | [`demo.py`](demo.py) | the live demo |
+| [`docs/index.html`](docs/index.html), [`docs/sim.js`](docs/sim.js) | the browser version; `node docs/test_sim.cjs` checks it against Python over 3000 days |
 | `figs.py`, `make_nb.py`, `make_report.py`, `presentation/*.py` | build the figures, notebook, report and slides from `results.json` |
 
-Talk split, about 12 minutes: Farah slides 1-7 (the paper and its data), Abdallah 8-15 (the simulator and the
-checks), Ahmed 16-24 (the results).
+Talk split, about 13 minutes: Farah slides 1-7 (the paper and its data), Abdallah 8-15 (the simulator and the
+checks), Ahmed 16-25 (formula or simulation, then the results).
 
 ## Run it
 
@@ -80,11 +94,12 @@ checks), Ahmed 16-24 (the results).
 python3 run_experiments.py     # all experiments, about 10 s, writes results.json
 python3 demo.py                # live demo window, space pauses, --plain skips the explanations
 python3 demo.py --b II --seed 6   # any two alternatives, any day
+pip install simpy && python3 crosscheck.py   # the SimPy cross-check, about 1 min
 ```
 
 The simulator needs only Python 3. Figures and the demo need matplotlib, the notebook needs Jupyter and the report
 needs LaTeX. Full rebuild:
-`python3 run_experiments.py && python3 figs.py && python3 make_nb.py && python3 make_report.py`.
+`python3 run_experiments.py && python3 crosscheck.py && python3 figs.py && python3 make_nb.py && python3 make_report.py`.
 The slide builders in `presentation/` also need our course slide helpers, which are not in this repo. To change a
 slide, edit the `.pptx`.
 

@@ -172,7 +172,28 @@ def tail():
     save(fig, "tail")
 
 
+def crosscheck():
+    """Our simulator against the independent SimPy model (crosscheck.json, from crosscheck.py)."""
+    X = json.loads((HERE / "crosscheck.json").read_text())["scenarios"]
+    fig, ax = plt.subplots(figsize=(6.4, 3.4))
+    x = range(len(ORDER))
+    for dx, key, c, lab in ((-0.2, "ours", ACC, "our simulator"), (0.2, "simpy", GREY, "SimPy model")):
+        m = [X[k][key][0] for k in ORDER]
+        e = [X[k][key][1] for k in ORDER]
+        ax.bar([i + dx for i in x], m, 0.4, color=c, edgecolor=LINE, lw=0.6, yerr=e, capsize=3,
+               error_kw=dict(ecolor=INK, lw=0.9), label=f"{lab} (100 days, 95% CI)")
+        for i in x:
+            ax.text(i + dx, m[i] + e[i] + 0.8, f"{m[i]:.1f}", ha="center", va="bottom", fontsize=8,
+                    color=ACC if key == "ours" else NOTE, weight="bold" if key == "ours" else "normal")
+    ax.set_xticks(list(x), [LABEL[k] for k in ORDER])
+    ax.set_ylabel("mean wait in Q2 (min)")
+    ax.set_ylim(0, 52)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper right", ncol=1)
+    save(fig, "crosscheck")
+
+
 if __name__ == "__main__":
-    for f in (waits, profile, reps, chi2, verification, cost, growth, tail):
+    for f in (waits, profile, reps, chi2, verification, cost, growth, tail, crosscheck):
         f()
     print("figures in", OUT)

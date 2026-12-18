@@ -230,6 +230,25 @@ def waits(A, x, y, w, h):
         A.fx(ax.text(i + 0.2, m + hw + 0.6, f"{m:.1f}", 15, "center", "bottom", True, color=ACC), "fade", t + 0.5, 0.3)
 
 
+def crosscheck(A, x, y, w, h):
+    X = json.loads((ROOT / "crosscheck.json").read_text())["scenarios"]
+    n = len(ORDER)
+    ax = Ax(A, (x, y + 0.7, w, h - 0.7), (-0.6, n - 0.4), (0, 50), [(i, LABEL[k]) for i, k in enumerate(ORDER)],
+            [(v, f"{v}") for v in (0, 10, 20, 30, 40, 50)], ylabel="mean wait in Q2 (min)", tfs=15)
+    legend(A, x + 2.0, y + 0.2, [("our simulator", ACC), ("SimPy model", GREY)])
+    for i, k in enumerate(ORDER):
+        t = 0.4 + 0.35 * i
+        top_o = sum(X[k]["ours"])
+        for dx, key, col, bold in ((-0.2, "ours", ACC, True), (0.2, "simpy", GREY, False)):
+            m, hw = X[k][key]
+            if not bold and m >= 10 and abs(m + hw - top_o) < 2.5:   # wide labels would touch: lift SimPy
+                hw = top_o + 3.2 - m
+            A.fx(ax.box(i + dx - 0.18, i + dx + 0.18, 0, m, col, C["LINE"], 0.6), "wipe-u", t + (dx > 0) * 0.1, 0.5)
+            A.fx(ax.seg([(i + dx, m - X[k][key][1]), (i + dx, m + X[k][key][1])], C["INK"], 1.4), "fade", t + 0.5, 0.3)
+            A.fx(ax.text(i + dx, m + hw + 0.6, f"{m:.1f}", 15 if bold else 14, "center", "bottom", bold,
+                         color=ACC if bold else C["NOTE"]), "fade", t + 0.5, 0.3)
+
+
 def tail(A, x, y, w, h):
     n = len(ORDER)
     ax = Ax(A, (x, y + 0.7, w, h - 0.7), (-0.6, n - 0.4), (0, 70), [(i, LABEL[k]) for i, k in enumerate(ORDER)],

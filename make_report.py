@@ -49,6 +49,13 @@ V = dict(
 
 V["chi_rows"] = "\n".join(f"{r['cls']} & {r['p']:.3f} & {r['expected']:.2f} & {r['observed']} & {r['chi']:.3f} \\\\"
                           for r in R["chi2"]["rows"])
+XC = json.loads((HERE / "crosscheck.json").read_text())
+V["xc_rows"] = "\n".join(
+    f"{NAME[k]} & {pm(XC['scenarios'][k]['ours'])} & {pm(XC['scenarios'][k]['simpy'])} & "
+    f"{XC['scenarios'][k]['diff_long'][0]:+.2f} $\\pm$ {XC['scenarios'][k]['diff_long'][1]:.2f} & "
+    f"{'yes' if abs(XC['scenarios'][k]['diff_long'][0]) <= XC['scenarios'][k]['diff_long'][1] else 'no'} \\\\"
+    for k in ORDER)
+V["xc_long"] = XC["R_long"]
 V["ver_rows"] = "\n".join(
     f"M/M/{v['m']} & {v['lam']:.3f} & {v['Ts']:.2f} & {v['rho']:.2f} & {pm(v['sim'], 3)} & {v['theory']:.3f} & "
     f"{'yes' if abs(v['sim'][0] - v['theory']) <= v['sim'][1] else 'no'} \\\\" for v in R["verification"])
@@ -273,6 +280,33 @@ Model & $\lambda$ (/min) & $T_s$ (min) & $\rho$ & Simulated (95\% CI) & Formula 
 \begin{figure}[H]\centering\includegraphics[width=0.42\linewidth]{figures/verification.pdf}
 \caption{Simulated against exact mean wait. On the dashed line the two are equal.}\label{fig:ver}\end{figure}
 
+\subsection{A second, independent implementation}
+The formula only checks the plain queue. To check the full model, with shifts, priority, breakdowns and the table, we
+built the bank a second time with SimPy \cite{simpy} (\texttt{bank\_simpy.py}). SimPy is process-based: every customer
+stream, every teller and the table is a process, and the line is a priority store. The two programs share no code and
+use different random streams. Two rules differ slightly, both allowed by the paper's description: in SimPy the teller
+that has been free longest takes the next customer (ours picks a free teller at random), and a teller that breaks down
+while busy goes down as soon as it finishes that customer.
+
+Table~\ref{tab:xc} compares the mean wait in Q2 for every alternative. Over <<R>> days the intervals of the two models
+overlap for every alternative (Figure~\ref{fig:xc}). Over <<xc_long>> days the difference between the models is below
+half a minute and its 95\% interval contains zero for all six alternatives. A coding mistake would have to be made
+twice, in two different programming styles, to pass this check.
+
+\begin{table}[H]\centering\small
+\caption{Mean wait in Q2 (minutes): our simulator against the SimPy model. Last two columns: difference over
+<<xc_long>> days with its 95\% interval, and whether the interval contains zero.}\label{tab:xc}
+\begin{tabular}{lcccc}
+\toprule
+Alternative & Ours (<<R>> days) & SimPy (<<R>> days) & Difference (<<xc_long>> days) & Agree \\
+\midrule
+<<xc_rows>>
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]\centering\includegraphics[width=0.7\linewidth]{figures/crosscheck.pdf}
+\caption{Our simulator and the independent SimPy model, <<R>> days each, 95\% intervals.}\label{fig:xc}\end{figure}
+
 \section{Validation: the current bank}
 Validation asks whether the model behaves like the real bank. The paper validates with one number: 129 simulated
 customers a day against 134 in the real bank (3.7\%). Table~\ref{tab:val} compares all the outputs the paper reports.
@@ -450,6 +484,7 @@ and the replication method (s.~18--23), AIU, 2026.
 \bibitem{l9} Performance Evaluation, Lecture 9: output analysis, histograms, sampling distributions (normal,
 chi-square, Student's $t$) and the central limit theorem (s.~25--59), AIU, 2026.
 \bibitem{law} A.~M.~Law, \emph{Simulation Modeling and Analysis}, 5th ed., McGraw-Hill, 2015.
+\bibitem{simpy} SimPy 4: process-based discrete-event simulation for Python, \url{https://simpy.readthedocs.io}.
 \end{thebibliography}
 
 \appendix

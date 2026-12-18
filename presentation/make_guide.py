@@ -16,7 +16,7 @@ R = json.loads((HERE.parent / "results.json").read_text())
 SC = R["scenarios"]
 WPM = 130
 WHO = [("Farah", 1, 7, "the paper and its data"), ("Abdallah", 8, 15, "our simulation and how we checked it"),
-       ("Ahmed", 16, 24, "the results")]
+       ("Ahmed", 16, 25, "formula or simulation, then the results")]
 
 prs = Presentation(HERE / "Bank_Simulation.pptx")
 slides = []
@@ -60,6 +60,13 @@ QA = {
     "Verification": [("Verification vs validation?", "Verification: the program does what the model says (we compare "
                                                      "with Erlang-C). Validation: the model behaves like the real bank "
                                                      "(we compare with the paper).")],
+    "Second Implementation": [("Why are the SimPy bars a little lower?",
+                               "Random noise. With 100 days the intervals overlap for every setup, and over 3000 days "
+                               "the gap is under half a minute and inside its own 95% interval."),
+                              ("What is different in the SimPy model?",
+                               "It is written as processes instead of one event loop. Two small rules differ, both "
+                               "allowed by the paper: the teller free longest takes the next customer, and a broken "
+                               "teller goes down right after its current customer.")],
     "Validation": [("Why are your counters busier than the paper's?",
                     f"We admit {cur['customers'][0]:.0f} customers a day, which is what the paper's arrival rates give; "
                     f"the paper's run had 129. More customers means more busy time. The paper also does not say how it "
@@ -128,7 +135,7 @@ ran every alternative for 100 simulated days with 95% confidence intervals.</p>
 <li>5 days give ±{R['reps'][0]['hw']:.1f} min; 100 days give ±{R['reps'][-1]['hw']:.1f} min.</li>
 <li>IV: +{R['cost']['IV']['teller_h'] - R['cost']['Current']['teller_h']:.1f} staff hours, −{R['cost']['Current']['wait_h'] - R['cost']['IV']['wait_h']:.0f} customer hours of waiting per day.</li></ul>
 <h2>Handovers</h2><ul><li>Farah ends slide 7: “Now Abdallah will show how our simulation works.”</li>
-<li>Abdallah ends slide 15: “Now Ahmed will show the results.”</li></ul></div>""")
+<li>Abdallah ends slide 15: “Now Ahmed will show why a formula is not enough, and then the results.”</li></ul></div>""")
     for s, img in zip(slides, imgs):
         qa = "".join(f"<li><span class='q'>{e(q)}</span> {e(a)}</li>" for q, a in QA.get(s["title"], []))
         say = "".join(f"<p>{e(p)}</p>" for p in s["say"].split("\n\n"))

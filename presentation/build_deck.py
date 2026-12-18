@@ -4,7 +4,7 @@ from ../results.json.
     python3 build_deck.py        -> Bank_Simulation.pptx and Bank_Simulation.pdf (the PDF shows each slide's last frame)
 
 Story: the paper -> the bank and its data -> what the paper leaves open (our goal) -> how our simulation works -> how we
-checked it -> the results -> conclusion.  Farah 1-7, Abdallah 8-15, Ahmed 16-24.
+checked it -> the results -> conclusion.  Farah 1-7, Abdallah 8-15, Ahmed 16-25.
 """
 import os
 import subprocess
@@ -267,6 +267,20 @@ work(s, "Does the code do what the model says", ["Switch off shifts, priority, b
      [r"T_w = \frac{E_C(m,\hat\rho)\,T_s}{m\,(1-\rho)}"])
 figure(G.parity)
 
+XC = __import__("json").loads((HERE.parent / "crosscheck.json").read_text())["scenarios"]
+s = page("Second Implementation", "A formula can only check the plain queue. To check the full bank, with shifts, "
+                                  "priority, breakdowns and the table, we built the same bank a second time, with the "
+                                  "SimPy library. There, every teller and every customer stream is its own process, and "
+                                  "the line is a priority store. It shares no code with our simulator and uses other "
+                                  "random numbers. For all six setups the two give the same mean wait within the 95 percent "
+                                  "intervals, here over 100 days. Over 3000 days the gap stays under half a minute, "
+                                  f"for example {XC['Current']['diff_long'][0]:+.1f} plus or minus "
+                                  f"{XC['Current']['diff_long'][1]:.1f} minutes for the current bank. A mistake would have "
+                                  "to be made twice, in two different styles, to survive this.")
+work(s, "Could the full model have a bug", ["Rebuild the bank with SimPy", "Tellers as processes, no shared code",
+                                            "Same six setups, 100 days each"])
+figure(G.crosscheck)
+
 s = page("Validation", f"Second, we compare the current bank with the paper. Our mean wait is {wcur:.1f} plus or minus "
                        f"{hcur:.1f} minutes, and the paper's 39.47 is inside that interval. The queue length matches too. "
                        f"We get {cur['customers'][0]:.0f} customers a day, which is exactly what the paper's arrival rates "
@@ -285,23 +299,23 @@ F.table(CUR["A"], RX, Y0 + 0.4, [5.4, 4.6, 3.6], ["Current bank", "ours, 100 day
 s = page("Why the Line Grows", f"Why is the wait so long? Types one and two alone bring {lam:.3f} customers a minute, "
                                   f"and each takes about seven minutes. So two counters are {100 * rho2:.0f} percent busy "
                                   f"before any type three customer or breakdown. The line grows all day, to about twenty "
-                                  f"people when the ticket machine stops, and only then does it shrink.")
+                                  f"people when the ticket machine stops, and only then does it shrink. Now Ahmed will "
+                                  f"show why a formula is not enough, and then the results.")
 work(s, "Why do customers wait 40 min", ["Average the line over 100 days", "Every 15 minutes of the day"],
      [r"\rho = \frac{\lambda\,T_s}{m} = \frac{0.286 \times 6.92}{2} \approx 0.99"])
 figure(G.profile, ("Current",))
 
-s = page("Formula or Simulation", f"Could we skip the simulation and use the M/M/m formula? With two counters at rho "
+s = page("Formula or Simulation", f"Thank you Abdallah. Could we skip the simulation and use the M/M/m formula? With two counters at rho "
                                    f"{rho2:.2f}, the steady-state formula says {R['formula'][0]['Tw']:.0f} minutes. The "
                                    f"simulation says {wcur:.0f}. The formula assumes the bank runs forever, but the real "
                                    f"bank closes every evening, long before it could reach steady state. With three "
-                                   f"counters the two agree much better. That is why a one-day simulation is needed. Now "
-                                   f"Ahmed will show the results.")
+                                   f"counters the two agree much better. That is why a one-day simulation is needed.")
 work(s, "Why not just use the formula", ["Counters as M/M/2 and M/M/3", "Formula assumes it runs forever",
                                          "The bank closes every evening"])
 figure(G.formula)
 
 # ==== Ahmed: results ====================================================================================================
-s = page("Four Alternatives", "Thank you Abdallah. These are the four changes from the paper. One, train the tellers so "
+s = page("Four Alternatives", "These are the four changes from the paper. One, train the tellers so "
                               "they serve faster. Two, open a third counter. Three, open a third counter and remove the "
                               "information table, with the new counter open all day or only to one o'clock. Four, the same "
                               "but every counter on one shift to five o'clock. We ran each one for the same 100 days.",
@@ -366,11 +380,12 @@ s = page("Staff Time and Waiting", f"Finally cost. The paper gives no prices, bu
 work(s, "What does each change cost", ["Staff hours paid per day", "Customer hours waited per day"])
 figure(G.cost)
 
-s = page("Conclusion", f"To conclude. Our Python simulation matches the exact formula and reproduces the paper's current "
+s = page("Conclusion", f"To conclude. Our Python simulation matches the exact formula, agrees with a second model built in "
+                       f"SimPy, and reproduces the paper's current "
                        f"bank. Two counters run at 99 percent, which is why the line grows all day. A third counter cuts "
                        f"the wait to about five minutes. Five runs are too few to rank close alternatives. And we agree "
                        f"with the paper: alternative IV is the best choice. Thank you, we are happy to take questions.")
-bullets(s, ["Code **matches** the formula and the paper", f"Two counters run at **ρ ≈ {rho2:.2f}**",
+bullets(s, ["Code **matches** formula, SimPy and paper", f"Two counters run at **ρ ≈ {rho2:.2f}**",
             f"Third counter **{wcur:.0f} → {SC['IV']['wait_Q2'][0]:.0f} min**", "**5 runs** are too few",
             "We agree with **alternative IV**", "Only **one day** of input data"], w=XW, size=36)
 
@@ -380,7 +395,8 @@ fx(text(s, X0, Y0 + 0.2, XW, 8.5,
          "Proc. 5th Int. Conf. CIMSim, IEEE, 2013, pp. 209–215.",
          "Performance Evaluation lecture notes, Lectures 4, 5, 7 and 9, Alamein International University, 2026.",
          "A. M. Law, Simulation Modeling and Analysis, 5th ed., McGraw-Hill, 2015.",
-         "Our notebook, report and code: Bank_Queue_Simulation.ipynb, Bank_Report.pdf, bank_sim.py."],
+         "SimPy 4, process-based discrete-event simulation for Python, simpy.readthedocs.io.",
+         "Our code, report and interactive version: github.com/ahmedislamfarouk/bank-queue-simulation."],
         size=28, gap=24, bullets=True), t=0.2)
 
 print("saved", OUT, d.finish(OUT), "slides")
