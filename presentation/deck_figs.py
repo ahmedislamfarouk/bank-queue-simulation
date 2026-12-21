@@ -146,7 +146,7 @@ def days(A, x, y, w, h):
     for k, v in enumerate(dv):
         A.fx(ax.mark(k + 1, v, DARK, "o", 5, face=DARK), "zoom", 0.2 + 0.022 * k, 0.15)
     A.fx(ax.seg([(0, m), (101, m)], ACC, 2.4), "wipe-r", 2.6, 0.5)
-    A.fx(ax.text(100, 118, f"blue line  mean {m:.1f}  ±  {hw:.1f} min", 17, "right", "center", True, color=ACC), "fade", 3.0, 0.4)
+    A.fx(ax.text(100, 118, f"mean {m:.1f}  ±  {hw:.1f} min", 17, "right", "center", True, color=ACC), "fade", 3.0, 0.4)
     A.fx(ax.text(2, 155, f"days range from {min(dv):.0f} to {max(dv):.0f} min", 15, "left", "center", color=C["NOTE"]),
          "fade", 2.3, 0.4)
 
@@ -320,3 +320,188 @@ def cost(A, x, y, w, h):
     A.fx(ax.text((a["teller_h"] + b["teller_h"]) / 2 + 0.45, (a["wait_h"] + b["wait_h"]) / 2,
                  f"+{b['teller_h'] - a['teller_h']:.1f} staff h\n−{a['wait_h'] - b['wait_h']:.0f} customer h", 16,
                  "left", "center", True, color=ACC, ls=1.15), "fade", 2.9, 0.4)
+
+
+def speed(A, x, y, w, h):
+    """Alternative II: our mean wait for a slower new teller, against the paper's 9.07 min."""
+    sp_ = R["new_counter_speed"]
+    xs = [float(k) for k in sp_]
+    ys = [v[0] for v in sp_.values()]
+    es = [v[1] for v in sp_.values()]
+    pw = R["paper"]["II"]["wait"]
+    ax = Ax(A, (x, y, w, h), (6.3, 12.7), (0, 14), [(v, f"{v:g}") for v in xs],
+            [(v, f"{v}") for v in (0, 2, 4, 6, 8, 10, 12, 14)], xlabel="new teller, mean minutes per customer",
+            ylabel="alternative II, mean wait in Q2 (min)")
+    A.fx(ax.seg([(6.3, pw), (12.7, pw)], C["NOTE"], 1.4, "--"), "fade", 0.1, 0.3)
+    A.fx(ax.text(6.45, pw + 0.35, f"paper {pw}", 16, "left", "bottom", color=C["NOTE"]), "fade", 0.1, 0.3)
+    A.fx(ax.line(xs, ys, ACC, 2.6), "wipe-r", 0.4, 1.0)
+    for i, (xv, yv, ev) in enumerate(zip(xs, ys, es)):
+        t = 0.4 + 0.3 * i
+        A.fx(ax.seg([(xv, yv - ev), (xv, yv + ev)], ACC, 1.6), "fade", t, 0.3)
+        A.fx(ax.mark(xv, yv, ACC, "o", 9, face=ACC), "zoom", t, 0.3)
+        A.fx(ax.text(xv + 0.15, yv - ev - 0.3, f"{yv:.1f}", 16, "left", "top", True, color=ACC), "fade", t + 0.2, 0.3)
+
+
+# ==== statistical analysis (lecture 9), from ../stats.json ===============================================================
+ST = json.loads((ROOT / "stats.json").read_text())
+
+
+def scatter2(A, x, y, w, h):
+    """Scatter diagrams (x_i, x_i+1): successive customers of one day, then successive days."""
+    ind = ST["independence"]
+    gap = 1.2
+    pw = (w - gap) / 2
+    cp, dp = ind["cust_pairs"], ind["day_pairs"]
+    cm = 10 * math.ceil(max(max(p) for p in cp) / 10)
+    dm = 20 * math.ceil(max(max(p) for p in dp) / 20)
+    for k, (pairs, top, lab, r1, t0, unit) in enumerate(
+            ((cp, cm, "customer", ind["r1_cust_day"], 0.2, "wait of customer"),
+             (dp, dm, "day", ind["r1_days"], 1.6, "mean wait of day"))):
+        st = top // 4
+        tk = [(v, f"{v}") for v in range(0, top + 1, st)]
+        ax = Ax(A, (x + k * (pw + gap), y + 0.9, pw, h - 0.9), (0, top), (0, top), tk, tk,
+                xlabel=f"{unit} i (min)", ylabel=f"{unit} i + 1", grid="both")
+        A.fx(mt(A.s.shapes, x + k * (pw + gap) + pw / 2, y + 0.35,
+                f"successive {lab}s   r₁ = {r1:.2f}", "center", "center", 30, True,
+                color=C["INK"]), "fade", t0, 0.3)
+        for j, (a, b) in enumerate(pairs):
+            A.fx(ax.mark(a, b, DARK if k == 0 else ACC, "o", 4.5, face=DARK if k == 0 else ACC), "zoom",
+                 t0 + 0.2 + 1.0 * j / len(pairs), 0.12)
+
+
+def clt(A, x, y, w, h):
+    """Histogram of the 100 daily means (k = floor(sqrt(n)) bins) and the 95% interval of their mean."""
+    c = ST["clt"]
+    hs = c["hist"]
+    k, lo, bw = hs["k"], hs["lo"], hs["width"]
+    top = 5 * math.ceil(max(hs["count"]) / 5) + 5
+    edges = [lo + bw * j for j in range(k + 1)]
+    ax = Ax(A, (x, y, w, h), (lo, hs["hi"]), (0, top), [(e, f"{e:g}") for e in edges],
+            [(v, f"{v}") for v in range(0, top + 1, 5)], xlabel="mean wait of one day (min)",
+            ylabel="number of days")
+    for j, n in enumerate(hs["count"]):
+        if n:
+            A.fx(ax.box(edges[j], edges[j + 1], 0, n, LIGHT, C["LINE"], 0.6), "wipe-u", 0.3 + 0.12 * j, 0.4)
+            A.fx(ax.text(edges[j] + bw / 2, n + 0.4, f"{n}", 16, "center", "bottom", color=C["NOTE"]), "fade",
+                 0.4 + 0.12 * j, 0.3)
+    m, hw = c["mean"], c["hw"]
+    yb = top - 1.5
+    with ax.group("interval") as gi:
+        ax.seg([(m - hw, yb), (m + hw, yb)], ACC, 3.0)
+        for e in (m - hw, m + hw):
+            ax.seg([(e, yb - 0.8), (e, yb + 0.8)], ACC, 3.0)
+        ax.mark(m, yb, ACC, "o", 7, face=ACC)
+    A.fx(gi, "fade", 2.0, 0.4)
+    A.fx(ax.seg([(m, 0), (m, yb - 1.0)], ACC, 1.2, "--"), "wipe-u", 2.0, 0.4)
+    A.fx(ax.text(m + hw + 2.0, yb, f"mean {m:.1f} ± {hw:.1f}, 95% interval of the mean", 17, "left", "center",
+                 True, color=ACC), "fade", 2.3, 0.4)
+
+
+OURS_T = "E4E4E4"
+
+
+def wait_hist(A, x, y, w, h):
+    """Relative-frequency histograms of every customer's wait, current bank and IV, 10-minute bins."""
+    cu = ST["customers"]
+    hc, hv = cu["Current"]["hist"], cu["IV"]["hist"]
+    k, bw = hc["k"], hc["width"]
+    ax = Ax(A, (x, y + 0.7, w, h - 0.7), (0, hc["hi"]), (0, 0.8), [(v, f"{v:g}") for v in range(0, 151, 30)],
+            [(v, f"{int(100 * v)}%") for v in (0, 0.2, 0.4, 0.6, 0.8)], xlabel="wait in Q2 (min)",
+            ylabel="share of customers")
+    legend(A, x + 2.2, y + 0.1, [("current bank", DARK), ("alternative IV", ACC)])
+    for j in range(k):
+        x0 = j * bw
+        t = 0.3 + 0.08 * j
+        if hc["rel"][j]:
+            A.fx(ax.box(x0 + 0.5, x0 + bw / 2, 0, hc["rel"][j], DARK, C["LINE"], 0.5), "wipe-u", t, 0.35)
+        if hv["rel"][j] > 0.002:
+            A.fx(ax.box(x0 + bw / 2, x0 + bw - 0.5, 0, hv["rel"][j], ACC, C["LINE"], 0.5), "wipe-u", t + 0.6, 0.35)
+    A.fx(ax.seg([(15, 0), (15, 0.8)], C["NOTE"], 1.3, "--"), "fade", 1.9, 0.3)
+    A.fx(ax.text(16, 0.45, "15 min", 16, "left", "center", color=C["NOTE"]), "fade", 1.9, 0.3)
+    A.fx(ax.text(hv["width"] + 3, hv["rel"][0] - 0.02, f"IV  {100 * hv['rel'][0]:.0f}% under 10 min", 17,
+                 "left", "center", True, color=ACC), "fade", 1.7, 0.3)
+
+
+def boxes(A, x, y, w, h):
+    """Box plots of the 100 daily mean waits of every alternative (lowest, Q1, median, Q3, highest)."""
+    dd = ST["days"]
+    top = 20 * math.ceil(max(dd[k]["max"] for k in ORDER) / 20)
+    ax = Ax(A, (x, y + 0.7, w, h - 0.7), (-0.6, len(ORDER) - 0.4), (0, top), [(i, LABEL[k]) for i, k in enumerate(ORDER)],
+            [(v, f"{v}") for v in range(0, top + 1, 20)], ylabel="mean wait of one day (min)")
+    legend(A, x + 2.2, y + 0.1, [("100 simulated days", ACC), ("paper, mean of 5 runs", C["NOTE"])])
+    for i, k in enumerate(ORDER):
+        s = dd[k]
+        t = 0.3 + 0.35 * i
+        with ax.group(f"box {k}") as g:
+            ax.seg([(i, s["min"]), (i, s["q1"])], C["INK"], 1.3)
+            ax.seg([(i, s["q3"]), (i, s["max"])], C["INK"], 1.3)
+            ax.seg([(i - 0.12, s["min"]), (i + 0.12, s["min"])], C["INK"], 1.3)
+            ax.seg([(i - 0.12, s["max"]), (i + 0.12, s["max"])], C["INK"], 1.3)
+            ax.box(i - 0.27, i + 0.27, s["q1"], s["q3"], OURS_T, C["INK"], 0.9)
+            ax.seg([(i - 0.27, s["median"]), (i + 0.27, s["median"])], ACC, 2.6)
+        A.fx(g, "fade", t, 0.4)
+        pw = R["paper"][k]["wait"]
+        A.fx(ax.mark(i + 0.42, pw, C["NOTE"], "D", 7, face=C["NOTE"]), "zoom", t + 0.2, 0.3)
+
+
+def diffs(A, x, y, w, h):
+    """Paired differences d = A - B with their 95% intervals: an interval that holds 0 keeps H0 (equal means)."""
+    rows = [p for p in ST["paired"]]
+    n = len(rows)
+    lo, hi = -20, 40
+    ax = Ax(A, (x, y, w, h), (lo, hi), (n - 0.4, -0.6), [(v, f"{v:+d}" if v else "0") for v in range(lo, hi + 1, 5)],
+            [(i, f"{LABEL[p['a']]} − {LABEL[p['b']]}") for i, p in enumerate(rows)],
+            xlabel="difference of mean wait, d̄ ± 95% interval (min)", grid="x")
+    A.fx(ax.seg([(0, -0.6), (0, n - 0.4)], C["INK"], 1.6, "--"), "fade", 0.2, 0.3)
+    for i, p in enumerate(rows):
+        t = 0.5 + 0.35 * i
+        hw = p["crit"] * p["sd"] / math.sqrt(p["n"])
+        col = ACC if p["reject"] else DARK
+        if hw:
+            A.fx(ax.seg([(p["dbar"] - hw, i), (p["dbar"] + hw, i)], col, 3.0), "wipe-r", t, 0.3)
+        A.fx(ax.mark(p["dbar"], i, col, "o", 9, face=col), "zoom", t, 0.3)
+        lab = ("identical every day" if p["identical"] else
+               f"t = {p['t']:.1f}   " + ("reject H₀" if p["reject"] else "keep H₀"))
+        A.fx(ax.text(max(p["dbar"] + hw, 0.3) + 0.8, i, lab, 17, "left", "center", p["reject"], color=col), "fade",
+             t + 0.2, 0.3)
+
+
+def _ptxt(p):
+    return "p < 0.001" if p < 0.001 else f"p = {p:.2f}"
+
+
+def vs_paper(A, x, y, w, h):
+    """One-sample t-test as a picture: our 95% interval per setup against the paper's reported mean."""
+    vp = ST["vs_paper"]
+    ax = Ax(A, (x, y + 0.7, w, h - 0.7), (-0.6, len(ORDER) - 0.4), (0, 60), [(i, LABEL[k]) for i, k in enumerate(ORDER)],
+            [(v, f"{v}") for v in range(0, 61, 10)], ylabel="mean wait in Q2 (min)")
+    legend(A, x + 2.2, y + 0.1, [("our simulation, 100 days, 95% interval", ACC), ("paper, reported mean", C["NOTE"])])
+    for i, k in enumerate(ORDER):
+        v = vp[k]
+        hw = v["crit"] * v["s"] / math.sqrt(ST["R"])
+        t = 0.3 + 0.4 * i
+        A.fx(ax.seg([(i - 0.08, v["mean"] - hw), (i - 0.08, v["mean"] + hw)], ACC, 3.0), "wipe-u", t, 0.35)
+        A.fx(ax.mark(i - 0.08, v["mean"], ACC, "o", 9, face=ACC), "zoom", t, 0.3)
+        A.fx(ax.mark(i + 0.2, v["mu0"], C["NOTE"], "D", 8, face=C["NOTE"]), "zoom", t + 0.15, 0.3)
+        top = max(v["mean"] + hw, v["mu0"]) + 2.0
+        A.fx(ax.text(i + 0.06, top, ("reject\n" if v["reject"] else "match\n") + _ptxt(v["p"]), 16, "center", "bottom",
+                     v["reject"], color="C92025" if v["reject"] else ACC, ls=1.1), "fade", t + 0.3, 0.3)
+
+
+def vs_simpy(A, x, y, w, h):
+    """Two-sample t-test as a picture: the 95% intervals of both implementations per setup, and p."""
+    vs = ST["vs_simpy"]
+    ax = Ax(A, (x, y + 0.7, w, h - 0.7), (-0.6, len(ORDER) - 0.4), (0, 60), [(i, LABEL[k]) for i, k in enumerate(ORDER)],
+            [(v, f"{v}") for v in range(0, 61, 10)], ylabel="mean wait in Q2 (min)")
+    legend(A, x + 2.2, y + 0.1, [("our simulator, 95% interval", ACC), ("SimPy model, 95% interval", DARK)])
+    for i, k in enumerate(ORDER):
+        v = vs[k]
+        t = 0.3 + 0.4 * i
+        top = 0
+        for dx, m, se, col in ((-0.13, v["ours"], v["se_ours"], ACC), (0.13, v["simpy"], v["se_simpy"], DARK)):
+            hw = 1.984 * se                       # 95% interval of each mean, t with 99 d.f.
+            A.fx(ax.seg([(i + dx, m - hw), (i + dx, m + hw)], col, 3.0), "wipe-u", t, 0.35)
+            A.fx(ax.mark(i + dx, m, col, "o", 8, face=col), "zoom", t, 0.3)
+            top = max(top, m + hw)
+        A.fx(ax.text(i, top + 1.5, f"same\n{_ptxt(v['p'])}", 16, "center", "bottom", False, color=ACC, ls=1.1), "fade",
+             t + 0.3, 0.3)

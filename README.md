@@ -65,15 +65,39 @@ interval every time (`crosscheck.py`).
 | ![Staff hours against customer waiting hours](figures/cost.png) | |
 | **Cost.** IV adds about 3 staff hours a day and saves about 79 customer hours of waiting. | |
 
+## Statistical analysis of the results
+
+The professor asked us to analyse the simulation output with the course's statistical tools (lecture 9).
+[`stats_tests.py`](stats_tests.py) does this and writes [`stats.json`](stats.json). One observation is one simulated
+day: 100 days per alternative.
+
+- **Scatter diagrams and r₁.** Successive customers are strongly correlated (r₁ = 0.83), but
+  successive days are not (r₁ = 0.06, bound ±0.20). So a day is the unit of observation.
+- **Histogram and CLT.** The 100 daily means are skewed. Their mean is still close to normal, so the t interval
+  holds.
+- **Time series plot, histograms, numerical summaries and box plots** of every alternative.
+- **χ² test** on the input data: 10.96 < 12.59, so the arrivals are exponential.
+- **One-sample t-test against the paper.**
+  - Current bank: t = 0.54, p = 0.59, match.
+  - Every three-counter setup is rejected: our new teller is faster than the paper's.
+- **Two-sample t-test against the SimPy model.** H₀ is kept for all six setups.
+- **Paired t-tests between alternatives** (common random numbers).
+  - Training, a third counter and the longer shift each cut the wait (p < 0.001).
+  - II and III.a are not significantly different (p = 0.053), and III.a and IV are identical.
+  - So cost decides, and IV wins.
+
 ## Slides
 
-![All 25 slides](docs/slides.png)
+31 slides plus 7 backup. Mostly graphs of the results, the paper's own figures, and 4 short code slides in an
+editor-style panel with the real line numbers.
+
+![All slides](docs/slides.png)
 
 ## Files
 
 | File | What it is |
 |---|---|
-| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 25 slides, editable charts |
+| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 31 slides + 7 backup, editable charts |
 | [`presentation/speaker_guide.pdf`](presentation/speaker_guide.pdf) | each slide with who presents it, what to say and likely questions |
 | [`presentation/script.md`](presentation/script.md) | the spoken text only |
 | [`Bank_Report.pdf`](Bank_Report.pdf) | the report, 11 pages |
@@ -81,12 +105,13 @@ interval every time (`crosscheck.py`).
 | [`bank_sim.py`](bank_sim.py) | the simulator |
 | [`run_experiments.py`](run_experiments.py) | every experiment, writes [`results.json`](results.json) |
 | [`bank_simpy.py`](bank_simpy.py), [`crosscheck.py`](crosscheck.py) | the independent SimPy model and the comparison, writes [`crosscheck.json`](crosscheck.json) |
+| [`stats_tests.py`](stats_tests.py) | the statistical analysis (lecture 9), writes [`stats.json`](stats.json) |
 | [`demo.py`](demo.py) | the live demo |
 | [`docs/index.html`](docs/index.html), [`docs/sim.js`](docs/sim.js) | the browser version; `node docs/test_sim.cjs` checks it against Python over 3000 days |
-| `figs.py`, `make_nb.py`, `make_report.py`, `presentation/*.py` | build the figures, notebook, report and slides from `results.json` |
+| `figs.py`, `make_nb.py`, `make_report.py`, `presentation/*.py` | build the figures, notebook, report and slides from the JSON files |
 
-Talk split, about 13 minutes: Farah slides 1-7 (the paper and its data), Abdallah 8-15 (the simulator and the
-checks), Ahmed 16-25 (formula or simulation, then the results).
+Talk split, about 13 minutes: Farah slides 1-8 (the paper and its data), Abdallah 9-18 (the simulator, its code
+and the checks), Ahmed 19-31 (the results in graphs and hypothesis tests).
 
 ## Run it
 
@@ -99,7 +124,7 @@ pip install simpy && python3 crosscheck.py   # the SimPy cross-check, about 1 mi
 
 The simulator needs only Python 3. Figures and the demo need matplotlib, the notebook needs Jupyter and the report
 needs LaTeX. Full rebuild:
-`python3 run_experiments.py && python3 crosscheck.py && python3 figs.py && python3 make_nb.py && python3 make_report.py`.
+`python3 run_experiments.py && python3 stats_tests.py && python3 crosscheck.py && python3 figs.py && python3 make_nb.py && python3 make_report.py`.
 The slide builders in `presentation/` also need our course slide helpers, which are not in this repo. To change a
 slide, edit the `.pptx`.
 
