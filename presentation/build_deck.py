@@ -280,9 +280,10 @@ def code(s, x, y, rows, pt, fname):
     rect(s.shapes, x, y, tw, bar, CODE_BG, None, 0, 0.0)
     T(s, x + 0.1, y, tw - 0.1, bar, fname, 20, FG, anchor="m")
     T(s, x + tw, y, w - tw - 0.15, bar, "excerpt, real line numbers", 18, GUTTER, italic=True, align="r", anchor="m")
-    pos = {}
+    pos, allrows = {}, []
     for i, (n, line) in enumerate(rows):
         yy = y + bar + 0.15 + i * lh
+        allrows.append((n, yy, yy + lh))
         if n:
             T(s, x + 0.05, yy, 0.9, lh, str(n), max(18, pt - 4), GUTTER, align="r", anchor="m")
             pos[n] = (yy, yy + lh)
@@ -303,10 +304,28 @@ def code(s, x, y, rows, pt, fname):
             f.size, f.name = Pt(pt), MONO
             f.italic = tok.startswith("#")
             f.color.rgb = RGBColor.from_string(GUTTER if not n else tok_colour(tok, nxt))
-    return pos, (x, y, w, h)
+    return pos, allrows, (x, y, w, h)
 
 
 LBL_H = 1.0
+DIM = 0.72                          # how much the lines outside the current step are greyed out
+
+
+def dim_rest(s, x, w, allrows, keep, k):
+    """Dark see-through bars over every code line outside this step, so the eye goes to the bracketed lines."""
+    runs, cur = [], None
+    for n, a, b in allrows:
+        if n in keep:
+            cur = None
+        elif cur:
+            cur[1] = b
+        else:
+            cur = [a, b]
+            runs.append(cur)
+    with G.N._group(s.shapes, f"dim {k}") as g:
+        for a, b in runs:
+            rect(g.shapes, x + 0.02, a, w - 0.04, b - a, CODE_BG, None, 0, 0.0, alpha=DIM)
+    return g
 
 
 def code_slide(title, fname, spec, steps, note, pt=22):
@@ -314,7 +333,8 @@ def code_slide(title, fname, spec, steps, note, pt=22):
     steps = [(lines, label)], label with markup, two short lines."""
     s, A = page(title, note)
     rows = excerpt(fname, spec)
-    pos, (x, y, w, h) = code(s, X0, 3.75, rows, pt, fname)
+    pos, allrows, (x, y, w, h) = code(s, X0, 3.75, rows, pt, fname)
+    prev = None
     bx = x + w + 0.12
     lx = bx + 1.2
     spans = [(min(pos[n][0] for n in ln), max(pos[n][1] for n in ln)) for ln, _ in steps]
@@ -328,6 +348,12 @@ def code_slide(title, fname, spec, steps, note, pt=22):
         ys[i] = min(ys[i], cap)
     for k, ((ln, lab), (a, b), m, ly) in enumerate(zip(steps, spans, want, ys), 1):
         A.click()
+        if not N.STATIC:            # the greying only lives between clicks; the PDF shows the code in full
+            if prev is not None:
+                fx(prev, "out", 0, 0.3)
+            keep = {n for n in pos if ln[0] <= n <= ln[-1]}
+            prev = dim_rest(s, x, w, allrows, keep, k)
+            fx(prev, "fade", 0, 0.3)
         with G.N._group(s.shapes, f"step {k}") as g:
             br = g.shapes.add_shape(MSO_SHAPE.RIGHT_BRACE, I(bx), I(a + 0.02), I(0.36), I(max(b - a - 0.04, 0.25)))
             br.fill.background()
