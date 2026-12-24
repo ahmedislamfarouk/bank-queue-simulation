@@ -1,6 +1,6 @@
 """Cross-check: our hand-written simulator (bank_sim.py) against an independent SimPy model (bank_simpy.py).
 
-    python3 crosscheck.py      -> crosscheck.json (about 3 min)
+    python3 crosscheck.py      -> crosscheck.json (about 1 min)
 
 1. 100 days per alternative in each model: mean wait with its 95% interval (what the slides show).
 2. 3000 days per alternative: the difference between the two models with its 95% interval. With this many days
@@ -9,6 +9,8 @@
 import json
 import math
 import statistics as st
+from functools import partial
+from multiprocessing import Pool
 from pathlib import Path
 
 import bank_sim as B
@@ -19,9 +21,14 @@ ORDER = ["Current", "I", "II", "IIIa", "IIIb", "IV"]
 
 
 def waits(model, key, R):
-    return [model.simulate(B.SCENARIOS[key], seed)["wait_Q2"] for seed in range(1, R + 1)]
+    return POOL.map(partial(one, model.__name__, key), range(1, R + 1), chunksize=50)
 
 
+def one(model, key, seed):
+    return {"bank_sim": B, "bank_simpy": S}[model].simulate(B.SCENARIOS[key], seed)["wait_Q2"]
+
+
+POOL = Pool()
 out = {"R": 100, "R_long": 3000, "scenarios": {}}
 for k in ORDER:
     a, b = waits(B, k, 100), waits(S, k, 100)

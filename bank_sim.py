@@ -41,32 +41,33 @@ class Counter:
 
 
 # ---- the scenarios: the current bank and the paper's four alternatives ---------------------------------------------
-BASE = dict(name="Current", counters=[("Counter 2", 6.7, T_17, True), ("Counter 3", 7.14, None, False)],
-            table=180.0)
+# A counter is (name, mean service time in minutes, closing time, breaks down?). The paper gives no service time for the
+# new counter 1; we use the mean of the two measured counters, (6.7 + 7.14) / 2 = 6.92 min.
+C1 = ("Counter 1", 6.92, T_17, False)
+C2 = ("Counter 2", 6.7, T_17, True)
+C3 = ("Counter 3", 7.14, None, False)
+
 SCENARIOS = {
-    "Current": BASE,
-    "I":    dict(name="I: training", counters=[("Counter 2", 6.2, T_17, True), ("Counter 3", 6.5, None, False)],
-                 table=180.0),
-    "II":   dict(name="II: new counter", counters=[("Counter 1", 6.92, T_17, False), ("Counter 2", 6.7, T_17, True),
-                                                   ("Counter 3", 7.14, None, False)], table=180.0),
-    "IIIa": dict(name="III.a: counter, no table", counters=[("Counter 1", 6.92, T_17, False), ("Counter 2", 6.7, T_17, True),
-                                                            ("Counter 3", 7.14, None, False)], table=None),
-    "IIIb": dict(name="III.b: counter to 13:00, no table", counters=[("Counter 1", 6.92, 225.0, False),
-                                                                     ("Counter 2", 6.7, T_17, True),
-                                                                     ("Counter 3", 7.14, None, False)], table=None),
-    "IV":   dict(name="IV: counter, no table, all to 17:00", counters=[("Counter 1", 6.92, T_17, False),
-                                                                       ("Counter 2", 6.7, T_17, True),
-                                                                       ("Counter 3", 7.14, T_17, False)], table=None),
+    "Current": dict(name="Current", counters=[C2, C3], table=180.0),
+    "I": dict(name="I: training", table=180.0,
+              counters=[("Counter 2", 6.2, T_17, True), ("Counter 3", 6.5, None, False)]),
+    "II": dict(name="II: new counter", counters=[C1, C2, C3], table=180.0),
+    "IIIa": dict(name="III.a: counter, no table", counters=[C1, C2, C3], table=None),
+    "IIIb": dict(name="III.b: counter to 13:00, no table", table=None,
+                 counters=[("Counter 1", 6.92, 225.0, False), C2, C3]),
+    "IV": dict(name="IV: counter, no table, all to 17:00", table=None,
+               counters=[C1, C2, ("Counter 3", 7.14, T_17, False)]),
 }
-# The paper gives no service time for the new counter 1; we use the mean of the two measured counters,
-# (6.7 + 7.14) / 2 = 6.92 min. In IV every counter is staffed 9:15-17:00; customers still inside at 17:00 are served
-# by counter 3 (the bank "operates until all the customers in the bank are served", section II).
+# table = closing time of the service table (180 = 12:15) or None. In IV every counter is staffed 9:15-17:00; customers
+# still inside at 17:00 are served by counter 3 (the bank "operates until all the customers in the bank are served",
+# section II).
 
 
-def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, trace=None):
+def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, trace=None, plain=None):
     """One working day of scenario sc. Returns a dict of the day's outputs.
 
     trace: if a list is given, a snapshot of the bank is appended after every event (used by demo.py only).
+    plain: (rate, stop time) replaces the three customer types by one exponential stream (verification only).
 
     Separate random streams for arrivals and for services (common random numbers): with the same seed every
     alternative sees exactly the same customers, so differences between alternatives are not luck of the draw.
@@ -86,12 +87,16 @@ def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, tr
         heapq.heappush(ev, (t, seq, kind, data))
 
     means = {1: 3.89 / arrival_scale, 3: 29.62 / arrival_scale}
+    types, t_stop = (1, 2, 3), T_STOP
+    if plain:
+        types, means, t_stop = (1,), {1: 1 / plain[0]}, plain[1]
+
     def next_gap(typ):
         if typ == 2:
             return ra.uniform(29, 39) / arrival_scale
         return ra.expovariate(1 / means[typ])
 
-    for typ in (1, 2, 3):
+    for typ in types:
         push(next_gap(typ), "arr", typ)
     for i, c in enumerate(counters):
         if c.fails:
@@ -117,12 +122,14 @@ def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, tr
 
     def start_counter(i):
         c = counters[i]
-        if not can_serve(c) or not (q2 or q2p):
+        if not can_serve(c):
             return
         if c.fail_pending:                        # it failed while serving: go down now that it is free
             c.fail_pending, c.down = False, True
             push(now + repair, "repair", i)
             c.down_time += repair
+            return
+        if not (q2 or q2p):
             return
         tk, typ = (q2p if q2p else q2).pop(0)
         waits["Q2"].append(now - tk)
@@ -163,7 +170,7 @@ def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, tr
             else:
                 q2.append((now, typ))
             nxt = now + next_gap(typ)
-            if nxt < T_STOP:
+            if nxt < t_stop:
                 push(nxt, "arr", typ)
         elif kind == "dep":
             c = counters[data]
@@ -257,28 +264,11 @@ def mmm_wait(m, lam, Ts):
 
 
 def mmm_check(m, lam, Ts, seed, n=60_000, warm=5_000):
-    """Plain M/M/m with the same event loop (no shifts, no priority, no breakdowns): mean wait of jobs warm..n."""
-    rng = random.Random(seed)
-    ev, free, q, waits, seq = [], m, [], [], 0
-    heapq.heappush(ev, (rng.expovariate(lam), 0, "arr"))
-    k = 0
-    while k < n:
-        t, _, kind = heapq.heappop(ev)
-        if kind == "arr":
-            k += 1
-            q.append((t, k))
-            seq += 1
-            heapq.heappush(ev, (t + rng.expovariate(lam), seq, "arr"))
-        else:
-            free += 1
-        while free and q:
-            tk, j = q.pop(0)
-            if j > warm:
-                waits.append(t - tk)
-            free -= 1
-            seq += 1
-            heapq.heappush(ev, (t + rng.expovariate(1 / Ts), seq, "dep"))
-    return statistics.fmean(waits)
+    """The bank itself with everything special switched off: m equal counters that never close or fail, no table and one
+    exponential stream at rate lam. That is a plain M/M/m queue. Mean wait of customers warm..n."""
+    sc = dict(name="M/M/m", counters=[(f"Counter {i + 1}", Ts, None, False) for i in range(m)], table=None)
+    waits = simulate(sc, seed, plain=(lam, n / lam))["waits"]
+    return statistics.fmean(waits[warm:])
 
 
 # ---- chi-squared test of Table I (paper section VI) -----------------------------------------------------------------

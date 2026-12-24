@@ -54,8 +54,9 @@ function simulate(cfg, seed, trace) {
 
   function startCounter(i) {
     const c = C[i];
-    if (!canServe(c) || !(q2.length || q2p.length)) return;
+    if (!canServe(c)) return;
     if (c.failPending) { c.failPending = false; c.down = true; c.downTime += repair; push(now + repair, "repair", i); return; }
+    if (!(q2.length || q2p.length)) return;
     const [tk] = (q2p.length ? q2p : q2).shift();
     w2.push(now - tk);
     const s = expo(rs, c.mean);

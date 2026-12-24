@@ -1,4 +1,4 @@
-"""Figures for the report and the notebook, from results.json (matplotlib, grey + one steel-blue accent).
+"""Figures for the report and the notebook, from results.json and stats.json (matplotlib, grey + one steel-blue accent).
 
     python3 figs.py        -> figures/*.pdf and figures/*.png
 """
@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
 R = json.loads((HERE / "results.json").read_text())
+ST = json.loads((HERE / "stats.json").read_text())
 OUT = HERE / "figures"
 OUT.mkdir(exist_ok=True)
 
@@ -81,7 +82,7 @@ def reps():
     ax.errorbar([r["R"] for r in rr], [r["mean"] for r in rr], yerr=[r["hw"] for r in rr], fmt="o", color=ACC, ecolor=ACC,
                 capsize=4, lw=1.4)
     ax.axhline(R["paper"]["Current"]["wait"], color=NOTE, ls="--", lw=1)
-    ax.text(100, R["paper"]["Current"]["wait"] + 1.2, "paper 39.47", ha="right", fontsize=8, color=NOTE)
+    ax.text(14.2, R["paper"]["Current"]["wait"] + 1.2, "paper 39.47", ha="center", fontsize=8, color=NOTE)
     for r in rr:
         ax.text(r["R"], r["mean"] - r["hw"] - 1.5, f"±{r['hw']:.1f}", ha="center", va="top", fontsize=8, color=INK)
     ax.set_xscale("log")
@@ -121,7 +122,7 @@ def verification():
     ax.set_xlim(0, 40)
     ax.set_ylim(0, 40)
     ax.set_xlabel("Erlang-C formula: mean wait (min)")
-    ax.set_ylabel("our event loop (30 runs)")
+    ax.set_ylabel("our simulator (30 runs)")
     save(fig, "verification")
 
 
@@ -193,7 +194,56 @@ def crosscheck():
     save(fig, "crosscheck")
 
 
+def five_runs():
+    """The paper's 5-day experiment repeated 600 times: where does the paper's value fall?"""
+    fig, axs = plt.subplots(1, 2, figsize=(7.6, 2.9), sharey=False)
+    for ax, k, lab in ((axs[0], "Current", "current bank"), (axs[1], "II", "alternative II")):
+        f = ST["five_runs"][k]
+        h, pw = f["hist"], R["paper"][k]["wait"]
+        ax.bar([h["lo"] + h["width"] * (j + 0.5) for j in range(h["k"])], h["count"], h["width"], color=ACC_T, edgecolor=ACC,
+               lw=0.7)
+        ax.axvline(pw, color=INK, ls="--", lw=1.4)
+        ax.set_title(f"{lab}: {100 * f['share_ge']:.1f}% reach the paper's {pw}", fontsize=9.5, color=INK)
+        ax.set_xlabel("mean wait of a 5-day experiment (min)")
+        ax.grid(axis="x", visible=False)
+    axs[0].set_ylabel("experiments (of 600)")
+    fig.tight_layout()
+    save(fig, "five_runs")
+
+
+def independence():
+    d = ST["independence"]
+    fig, axs = plt.subplots(1, 3, figsize=(9.6, 3.0))
+    for ax, key, r1, what in ((axs[0], "cust_pairs", d["r1_cust_day"], "customer"), (axs[1], "day_pairs", d["r1_days"], "day")):
+        ax.scatter(*zip(*d[key]), s=9, color=ACC if what == "day" else DARK)
+        ax.set_title(f"successive {what}s, $r_1$ = {r1:.2f}", fontsize=9.5, color=INK)
+        ax.set_xlabel(f"wait of {what} $i$ (min)")
+        ax.set_ylabel(f"wait of {what} $i+1$ (min)")
+    c = ST["clt"]
+    h = c["hist"]
+    axs[2].bar([h["lo"] + h["width"] * (j + 0.5) for j in range(h["k"])], h["count"], h["width"], color=ACC_T, edgecolor=ACC, lw=0.7)
+    axs[2].axvspan(c["mean"] - c["hw"], c["mean"] + c["hw"], color=DARK, alpha=0.45, lw=0)
+    axs[2].set_title(f"100 days, mean {c['mean']:.1f} ± {c['hw']:.1f}", fontsize=9.5, color=INK)
+    axs[2].set_xlabel("mean wait of one day (min)")
+    axs[2].set_ylabel("days")
+    fig.tight_layout()
+    save(fig, "independence")
+
+
+def boxes():
+    fig, ax = plt.subplots(figsize=(6.2, 3.2))
+    ax.boxplot([ST["days"][k]["waits"] for k in ORDER], whis=(0, 100), widths=0.5, patch_artist=True,
+               boxprops=dict(facecolor=ACC_T, edgecolor=LINE), medianprops=dict(color=ACC, lw=2),
+               whiskerprops=dict(color=LINE), capprops=dict(color=LINE))
+    ax.plot([i + 1.38 for i in range(6)], [R["paper"][k]["wait"] for k in ORDER], "D", color=NOTE, ms=4.5, label="paper (mean of 5 runs)")
+    ax.set_xticks(range(1, 7), [LABEL[k] for k in ORDER])
+    ax.set_ylabel("mean wait of one day (min)")
+    ax.grid(axis="x", visible=False)
+    ax.legend()
+    save(fig, "boxes")
+
+
 if __name__ == "__main__":
-    for f in (waits, profile, reps, chi2, verification, cost, growth, tail, crosscheck):
+    for f in (waits, profile, reps, chi2, verification, cost, growth, tail, crosscheck, five_runs, independence, boxes):
         f()
     print("figures in", OUT)

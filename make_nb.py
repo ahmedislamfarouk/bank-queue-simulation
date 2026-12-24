@@ -3,6 +3,7 @@ explanation between) and every experiment of the report, then runs it so the out
 
     python3 make_nb.py
 """
+import json
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,14 @@ import nbformat as nbf
 
 HERE = Path(__file__).resolve().parent
 SRC = (HERE / "bank_sim.py").read_text()
+RES, ST = (json.loads((HERE / f).read_text()) for f in ("results.json", "stats.json"))
+CO = RES["cost"]
+
+
+def W(k):
+    return "{:.1f} ± {:.1f}".format(*RES["scenarios"][k]["wait_Q2"])
+
+
 md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
 
 
@@ -23,7 +32,7 @@ def part(start, end=None):
 
 c = [
     md("# Modelling and Simulation of a Bank Queuing System: our replication\n"
-       "**Performance Evaluation mini-project · Ahmed · Abdallah · Farah · AIU 2026**\n\n"
+       "**Performance Evaluation mini-project · Ahmed · Abdallah · Farah · Moaaz · AIU 2026**\n\n"
        "We rebuild the bank of Madadi et al. (2013, IEEE CIMSim) as a discrete-event simulation in plain Python, "
        "check it, and use it to compare the paper's four alternatives with 100 simulated days each and 95% confidence "
        "intervals. Only the Python standard library is used for the simulation; matplotlib draws the plots.\n\n"
@@ -66,11 +75,11 @@ c = [
          "for r in rows:\n"
          "    print(f\"{r['cls']:>6} {r['p']:7.3f} {r['expected']:9.3f} {r['observed']:9d} {r['chi']:7.3f}\")\n"
          "print(f'n = {n},  chi2 = {chi:.3f},  d.f. = 8 classes - 1 - 1 estimated parameter = 6,  critical (5%) = 12.592')\n"
-         "print('accept H0' if chi < 12.592 else 'reject H0', '(paper: 10.958)')"),
-    md("## 3. Verification: the event loop against the exact formula\n"
+         "print('keep H0' if chi < 12.592 else 'reject H0', '(paper: 10.958)')"),
+    md("## 3. Verification: the simulator against the exact formula\n"
        "Switch off everything special (shifts, priority, breakdowns, the table) and the bank is a plain M/M/m queue, "
        "for which the Erlang-C formula gives the mean wait exactly. 30 long runs per case, first 5,000 customers "
-       "deleted (warm-up)."),
+       "deleted (warm-up). `mmm_check` runs `simulate` itself, not a separate program."),
     code(part("# ---- verification", "# ---- chi-squared") + "\n\n"
          "print(' m   lam    Ts   rho    simulated (95% CI)    Erlang-C')\n"
          "for m, lam, Ts in ((1, 0.10, 7.0), (2, 0.20, 7.0), (2, 0.26, 7.0), (3, 0.286, 6.92), (3, 0.38, 6.92)):\n"
@@ -106,7 +115,7 @@ c = [
          "       yerr=[res[k]['wait_Q2'][1] for k in keys], capsize=3, label='ours (100 days, 95% CI)')\n"
          "ax.set_xticks(range(6), keys); ax.set_ylabel('mean wait in Q2 (min)'); ax.legend(); plt.show()"),
     md("### The queue over the day\n"
-       "Arrivals keep the two counters about 99% busy, so the line grows all day until the ticket machine stops at "
+       "Types 1 and 2 alone bring 99% of the work two counters can do, so the line grows all day until the ticket machine stops at "
        "16:30. A third counter (IV) keeps it near two people."),
     code("fig, ax = plt.subplots(figsize=(8, 3.4))\n"
          "t = [15*j for j in range(len(cur['profile']))]\n"
@@ -133,27 +142,41 @@ c = [
     code("for k in ('Current', 'I', 'II', 'IIIb', 'IV'):\n"
          "    row = [replicate(k, R=R, arrival_scale=g)['wait_Q2'] for g in (1.0, 1.1, 1.2)]\n"
          "    print(f'{k:8s}', '   '.join(f'{m:6.2f} ± {h:4.2f}' for m, h in row))"),
-    md("**(c) The new counter's speed.** The paper does not give it. Alternative II with a slower new teller:"),
+    md("**(c) The new counter's speed.** The paper does not give it. Alternative II with a slower new teller. At 12 min the wait matches the paper, but the teller would be far busier than the 59.78% in the paper's Table IV:"),
     code("keep = SCENARIOS['II']['counters'][0]\n"
          "for mean in (6.92, 8.0, 10.0, 12.0):\n"
          "    SCENARIOS['II']['counters'][0] = ('Counter 1', mean, T_17, False)\n"
-         "    m, h = replicate('II', R=R)['wait_Q2']\n"
-         "    print(f'new counter mean {mean:5.2f} min:  wait {m:5.2f} ± {h:4.2f}   (paper II: 9.07)')\n"
+         "    r = replicate('II', R=R)\n    m, h = r['wait_Q2']\n"
+         "    print(f\"new counter mean {mean:5.2f} min:  wait {m:5.2f} ± {h:4.2f} (paper 9.07),  busy {100*r['busy Counter 1'][0]:4.1f}% (paper 59.78%)\")\n"
          "SCENARIOS['II']['counters'][0] = keep"),
     md("**(d) Staff time against customer time.** Staff hours paid per day (each counter's shift, including the time "
        "counter 3 stays to clear the bank, plus the table's 3 hours) against customer hours spent waiting."),
     code("for k, r in res.items():\n"
          "    n_q2 = r['customers'][0] - r.get('served Table', (0, 0))[0]\n"
          "    print(f\"{k:8s} staff {r['teller_min'][0]/60:5.1f} h   customers waiting {r['wait_Q2'][0]*n_q2/60:5.1f} h\")"),
+    md("## 8. Statistical tests\n"
+       "The full analysis is in `stats_tests.py` (scatter diagrams, box plots, t-tests). The main one: a paired t-test on "
+       "the daily differences, since day i has the same customers in every alternative. H0: equal mean waits."),
+    code("def paired(a, b, R=100):\n"
+         "    d = [simulate(SCENARIOS[a], s)['wait_Q2'] - simulate(SCENARIOS[b], s)['wait_Q2'] for s in range(1, R+1)]\n"
+         "    m, sd = statistics.fmean(d), statistics.stdev(d)\n"
+         "    t0 = m / (sd / R**0.5)\n"
+         "    print(f'{a:8s} - {b:5s} R = {R:4d}  mean difference {m:7.2f}  t0 = {t0:7.2f}  '\n"
+         "          f\"{'reject H0' if abs(t0) > (1.984 if R == 100 else 1.961) else 'keep H0'}\")\n"
+         "for a, b in (('Current', 'I'), ('I', 'II'), ('II', 'IIIa'), ('IIIa', 'IIIb'), ('Current', 'IV')):\n"
+         "    paired(a, b)\n"
+         "paired('II', 'IIIa', R=3000)      # the close call, settled with more days"),
     md("## Conclusion\n"
-       "* The model reproduces the current bank (wait 40.9 ± 5.1 min against 39.47) and alternative I (25.6 ± 3.5 "
+       f"* The model reproduces the current bank (wait {W('Current')} min against 39.47) and alternative I ({W('I')} "
        "against 26.36).\n"
-       "* With a third counter our waits are about half the paper's (about 5 against 9–11 min); a new teller at about "
-       "12 min per customer would explain the gap.\n"
-       "* As described, III.a and IV are the same system; IV only pays counter 3 to 17:00.\n"
-       "* Five days give ±17 min on the current wait: too few to rank alternatives that differ by one minute.\n"
-       "* Alternative IV: about 3 more staff hours a day, about 79 fewer customer hours of waiting, and it still holds "
-       "at +20% customers. We agree with the paper's choice."),
+       "* With a third counter our waits are about half the paper's. Five unlucky runs or a slow new teller do not explain "
+       "it; the cause stays open.\n"
+       f"* Removing the table costs only {-ST['long']['dbar']:.2f} min (3000 days) and saves staff hours.\n"
+       "* III.a and IV serve customers identically in our reading; only the paid hours differ.\n"
+       f"* Five days give ±{RES['reps'][0]['hw']:.0f} min on the current wait: too few to rank close alternatives.\n"
+       f"* Alternative IV: about {CO['IV']['teller_h'] - CO['Current']['teller_h']:.0f} more staff hours a day, about "
+       f"{CO['Current']['wait_h'] - CO['IV']['wait_h']:.0f} fewer customer hours of waiting, and it still holds at +20% "
+       "customers. We support the paper's choice: a third counter and no table."),
 ]
 
 nb = nbf.v4.new_notebook(cells=c, metadata={"kernelspec": {"name": "python3", "display_name": "Python 3",

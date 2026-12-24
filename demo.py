@@ -3,6 +3,7 @@
     python3 demo.py                      # current bank vs alternative IV, a typical day (seed 59)
     python3 demo.py --b II --seed 6      # any two of Current, I, II, IIIa, IIIb, IV
     python3 demo.py --save demo.mp4      # record a video instead of opening a window (backup for the talk)
+    python3 demo.py --deck --step 2 --hold 3.5 --save presentation/figs/demo_deck.mp4   # the clip inside the slides
 
 Each frame is one simulated minute. Boxes are tellers (blue = serving, grey = broken down), dots are people waiting.
 The numbers come from bank_sim.simulate, the same engine as the report; the last frame adds the 100-day results.
@@ -24,8 +25,21 @@ PANEL, SOFT, MID, DARK = "#F7F7F7", "#EDEDED", "#D6D6D6", "#8C8C8C"
 ACC, ACC_FILL = "#4A6380", "#DCE4EE"
 STYLE = {"busy": (ACC, "white", "-", "serving"), "idle": (PANEL, INK, "-", "free"),
          "down": (DARK, "white", "-", "broken"), "closed": ("white", "#9A9A9A", "--", "closed")}
+MARK, MARK_FILL = ACC, ACC_FILL       # the explanations: frames, circles and callouts
+FS = 1.0                              # font scale
+TITLE_Y, STATS_Y, NOTE_Y = 9.75, 0.9, 2.9   # heights inside a panel: bank name, running numbers, explanations
 MAX_DOTS, PER_ROW = 84, 14
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def deck_style():
+    """The look of the slides: wide, larger Calibri-like text, ink for our bank, red only for what is pointed at."""
+    global ACC, MARK, MARK_FILL, FS, TITLE_Y, STATS_Y, NOTE_Y
+    ACC, MARK, MARK_FILL, FS = "#2B2B2B", "#C92025", "white", 1.2
+    TITLE_Y, STATS_Y, NOTE_Y = 10.5, 0.2, 2.9
+    STYLE["busy"] = (ACC, "white", "-", "serving")
+    STYLE["down"] = (MARK, "white", "-", "broken")
+    plt.rcParams["font.family"] = "Carlito"
 
 
 def clock(t):
@@ -46,7 +60,7 @@ class Bank:
         ax.set_xlim(0, 10.6)
         ax.set_ylim(0, 10)
         ax.axis("off")
-        ax.text(0.2, 9.75, sc["name"] if key != "Current" else "Current bank", fontsize=20, weight="bold",
+        ax.text(0.2, TITLE_Y, sc["name"] if key != "Current" else "Current bank", fontsize=FS * 20, weight="bold",
                 color=INK, va="top")
         self.boxes, self.labels = [], []
         w = 2.3
@@ -54,14 +68,14 @@ class Bank:
             x = 0.2 + i * (w + 0.25)
             r = Rectangle((x, 6.5), w, 1.5, lw=1.4, ec=LINE, fc=PANEL)
             ax.add_patch(r)
-            ax.text(x + w / 2, 8.25, n, ha="center", fontsize=14, color=NOTE)
+            ax.text(x + w / 2, 8.25, n, ha="center", fontsize=FS * 14, color=NOTE)
             self.boxes.append(r)
-            self.labels.append(ax.text(x + w / 2, 7.25, "", ha="center", va="center", fontsize=15, weight="bold"))
-        ax.text(0.2, 5.8, "Waiting for a teller", fontsize=13, color=NOTE)
+            self.labels.append(ax.text(x + w / 2, 7.25, "", ha="center", va="center", fontsize=FS * 15, weight="bold"))
+        ax.text(0.2, 5.8, "Waiting for a teller", fontsize=FS * 13, color=NOTE)
         self.dots = ax.scatter([], [], s=150, c=LINE, edgecolors="white", linewidths=0.8)
-        self.more = ax.text(10.4, 1.9, "", ha="right", fontsize=14, color=INK, weight="bold")
-        self.table_q = ax.text(10.4, 5.8, "", ha="right", fontsize=13, color=NOTE)
-        self.stats = ax.text(0.2, 0.9, "", fontsize=16, color=INK)
+        self.more = ax.text(10.4, 1.9, "", ha="right", fontsize=FS * 14, color=INK, weight="bold")
+        self.table_q = ax.text(10.4, 5.8, "", ha="right", fontsize=FS * 13, color=NOTE)
+        self.stats = ax.text(0.2, STATS_Y, "", fontsize=FS * 16, color=INK)
 
     def state(self, t):
         i = bisect.bisect_right(self.times, t) - 1
@@ -99,18 +113,18 @@ def find_beats(banks, chart):
     pa, pb = A.ax, Bb.ax
     a_names = [c[0] for c in B.SCENARIOS[A.key]["counters"]]
     beats = [dict(t=0.0, text="One simulated day starts at 09:15\nthe same customers walk into both banks",
-                  targets=[("clock",)], text_at=(pa.figure, (0.47, 0.955)), arrow_to=(pa.figure, (0.2, 0.955)))]
+                  targets=[("clock",)], text_at=(pa.figure, (0.385 if FS > 1 else 0.47, 0.945)), arrow_to=(pa.figure, (0.2, 0.955)))]
     for s in A.trace:                              # the first breakdown that happens while people are waiting
         if "down" in s[3] and s[1] >= 3:
             i = s[3].index("down")
             beats.append(dict(t=s[0], text=f"{a_names[i]} breaks down\nrepair takes 12 min, the line builds up",
-                              targets=[("box", 0, i)], text_at=(pa, (5.3, 2.9)), arrow_to=(pa, box_bottom(A, i))))
+                              targets=[("box", 0, i)], text_at=(pa, (5.3, NOTE_Y)), arrow_to=(pa, box_bottom(A, i))))
             break
     tc = B.SCENARIOS[A.key]["table"]
     if tc:
         i = len(a_names)
         beats.append(dict(t=tc, text="12:15 the information table closes\nits customers now queue at the counters",
-                          targets=[("box", 0, i)], text_at=(pa, (5.3, 2.9)), arrow_to=(pa, box_bottom(A, i))))
+                          targets=[("box", 0, i)], text_at=(pa, (5.3, NOTE_Y)), arrow_to=(pa, box_bottom(A, i))))
     pk = max((s for s in A.trace if s[0] < B.T_STOP), key=lambda s: s[1])
     nb = Bb.state(pk[0])[1]
     nt = len(B.SCENARIOS[A.key]["counters"])
@@ -119,7 +133,7 @@ def find_beats(banks, chart):
                       arrow_to=(chart, (pk[0], pk[1]))))
     beats.append(dict(t=pk[0], text=f"Same moment here {nb} waiting\n"
                                     f"{len(B.SCENARIOS[Bb.key]['counters'])} tellers absorb the rush",
-                      targets=[("dots", 1), ("box", 1, 0)], text_at=(pb, (5.3, 2.9)),
+                      targets=[("dots", 1), ("box", 1, 0)], text_at=(pb, (5.3, NOTE_Y)),
                       arrow_to=(pb, box_bottom(Bb, 0))))
     qa = A.state(B.T_STOP)[1]
     beats.append(dict(t=B.T_STOP, text="16:30 the ticket machine stops\nno new customers, the lines drain",
@@ -127,10 +141,10 @@ def find_beats(banks, chart):
                       arrow_to=(chart, (B.T_STOP, qa))))
     for k, (bank, ax_, side) in enumerate(((Bb, pb, 1), (A, pa, 0))):
         e = bank.day["end"]
-        late = "" if e <= B.T_17 else f", {int(e - B.T_17)} min after 17:00"
+        late = "" if e <= B.T_17 else f", {round(e) - round(B.T_17)} min after 17:00"
         beats.append(dict(t=e, text=f"Last customer leaves at {clock(e)}{late}\n"
                                     f"mean wait {bank.day['wait_Q2']:.1f} min",
-                          targets=[("stats", side)], text_at=(ax_, (5.3, 2.9)), arrow_to=(ax_, (5.3, 1.25))))
+                          targets=[("stats", side)], text_at=(ax_, (5.3, NOTE_Y)), arrow_to=(ax_, (5.3, STATS_Y + 0.35))))
     return sorted(beats, key=lambda b: b["t"])
 
 
@@ -141,7 +155,7 @@ def box_bottom(bank, i):
 
 def highlight(fig, banks, chart, tg, t):
     """A frame or circle around what the current explanation talks about."""
-    kw = dict(fill=False, ec=ACC, lw=3.2, zorder=15, clip_on=False)
+    kw = dict(fill=False, ec=MARK, lw=3.2, zorder=15, clip_on=False)
     if tg[0] == "clock":
         return fig.add_artist(Rectangle((0.04, 0.925), 0.17, 0.06, transform=fig.transFigure, **kw))
     if tg[0] == "box":
@@ -154,9 +168,9 @@ def highlight(fig, banks, chart, tg, t):
         y0 = 5.05 - (rows - 1) * 0.62 - 0.4
         return banks[tg[1]].ax.add_patch(Rectangle((0.15, y0), 10.0, 5.45 - y0, **kw))
     if tg[0] == "stats":
-        return banks[tg[1]].ax.add_patch(Rectangle((0.05, 0.45), 10.45, 0.95, **kw))
+        return banks[tg[1]].ax.add_patch(Rectangle((0.05, STATS_Y - 0.4), 10.45, 1.3, **kw))
     q = banks[tg[1]].state(t)[1]                   # "chart": a circle on that bank's line
-    return chart.scatter([t], [q], s=1100, facecolors="none", edgecolors=ACC, linewidths=3.2, zorder=15,
+    return chart.scatter([t], [q], s=1100, facecolors="none", edgecolors=MARK, linewidths=3.2, zorder=15,
                          clip_on=False)
 
 
@@ -185,18 +199,21 @@ def main():
     p.add_argument("--fps", type=int, default=25)
     p.add_argument("--save", help="write an .mp4 or .gif instead of opening a window")
     p.add_argument("--hold", type=float, default=6.0, help="seconds each explanation stays on screen")
+    p.add_argument("--deck", action="store_true", help="wide and in the colours of the slides")
     p.add_argument("--plain", action="store_true", help="no slow motion and no explanations")
     args = p.parse_args()
     if args.save:
         matplotlib.use("Agg")
 
     plt.rcParams["font.family"] = "DejaVu Sans"
-    fig = plt.figure(figsize=(16, 9), facecolor="white")
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.25, 1], hspace=0.18, wspace=0.06,
-                          left=0.05, right=0.98, top=0.9, bottom=0.08)
+    if args.deck:
+        deck_style()
+    fig = plt.figure(figsize=(16, 6.4) if args.deck else (16, 9), facecolor="white")
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.9 if args.deck else 1.25, 1], hspace=0.3 if args.deck else 0.18, wspace=0.06,
+                          left=0.05, right=0.98, top=0.86 if args.deck else 0.9, bottom=0.13 if args.deck else 0.08)
     banks = [Bank(fig.add_subplot(gs[0, 0]), args.a, args.seed), Bank(fig.add_subplot(gs[0, 1]), args.b, args.seed)]
-    ttl = fig.text(0.05, 0.955, "", fontsize=26, weight="bold", color=INK, va="center")
-    fig.text(0.98, 0.955, f"same {banks[0].day['customers']} customers in both banks", fontsize=15, color=NOTE,
+    ttl = fig.text(0.05, 0.955, "", fontsize=FS * 26, weight="bold", color=INK, va="center")
+    fig.text(0.98, 0.955, f"same {banks[0].day['customers']} customers in both banks", fontsize=FS * 15, color=NOTE,
              ha="right", va="center")
 
     ax = fig.add_subplot(gs[1, :])
@@ -205,19 +222,20 @@ def main():
     ymax = max(max(s[1] for s in b.trace) for b in banks)
     ax.set_ylim(0, ymax * 1.15 + 1)
     ticks = list(range(0, int(t_end) + 1, 60))
-    ax.set_xticks(ticks, [clock(t) for t in ticks], fontsize=12)
+    ax.set_xticks(ticks, [clock(t) for t in ticks], fontsize=FS * 12)
     ax.tick_params(axis="y", labelsize=12)
-    ax.set_ylabel("people in line", fontsize=14, color=INK)
+    ax.set_ylabel("people in line", fontsize=FS * 14, color=INK)
     ax.grid(color=SOFT, lw=0.8)
     for s in ax.spines.values():
         s.set_color(MID)
     ax.axvline(B.T_STOP, color=DARK, lw=1, ls=":")
-    ax.text(B.T_STOP + 3, ymax * 1.08, "no new tickets after 16:30", fontsize=12, color=NOTE)
+    ax.text(B.T_STOP + 3, ymax * 1.08, "no new tickets after 16:30", va="center" if args.deck else "baseline", fontsize=FS * 12, color=NOTE)
     lines = [ax.plot([], [], color=c, lw=2.6, label=lab)[0]
              for c, lab in ((DARK, banks[0].ax.texts[0].get_text()), (ACC, banks[1].ax.texts[0].get_text()))]
-    ax.legend(loc="upper left", fontsize=13, frameon=False, ncol=2)
+    ax.legend(loc="lower left" if args.deck else "upper left", bbox_to_anchor=(0, 0.97) if args.deck else None,
+              fontsize=FS * 13, frameon=False, ncol=2)
     hist = ([], [], [])
-    final = fig.text(0.5, 0.015, "", ha="center", fontsize=15, color=INK, weight="bold")
+    final = fig.text(0.5, 0.015, "", ha="center", fontsize=FS * 15, color=INK, weight="bold")
 
     res = json.load(open(os.path.join(HERE, "results.json")))["scenarios"]
     beats = [] if args.plain else find_beats(banks, ax)
@@ -242,9 +260,9 @@ def main():
         shown["artists"].append(host.annotate(
             b["text"], xy=xy, xycoords=xy_ax.transData if xy_ax is not fig else fig.transFigure,
             xytext=tx_xy, textcoords=tx_ax.transData if tx_ax is not fig else fig.transFigure,
-            ha="center", va="center", fontsize=16, color=INK, zorder=20, annotation_clip=False,
-            bbox=dict(boxstyle="round,pad=0.6", fc=ACC_FILL, ec=ACC, lw=2),
-            arrowprops=dict(arrowstyle="-|>", color=ACC, lw=2.2, mutation_scale=22, shrinkA=2, shrinkB=12)))
+            ha="center", va="center", fontsize=FS * 16, color=INK, zorder=20, annotation_clip=False,
+            bbox=dict(boxstyle="round,pad=0.6", fc=MARK_FILL, ec=MARK, lw=2),
+            arrowprops=dict(arrowstyle="-|>", color=MARK, lw=2.2, mutation_scale=22, shrinkA=2, shrinkB=12)))
 
     def update(frame):
         t, k = frame
@@ -280,7 +298,7 @@ def main():
             paused[0] = not paused[0]
     fig.canvas.mpl_connect("key_press_event", key)
     if args.save:
-        anim.save(args.save, fps=args.fps, dpi=100)
+        anim.save(args.save, fps=args.fps, dpi=120 if args.deck else 100)
         print("saved", args.save)
     else:
         plt.show()

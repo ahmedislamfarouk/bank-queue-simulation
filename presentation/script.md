@@ -2,11 +2,11 @@
 
 Timing at 130 words per minute, from the speaker notes of Bank_Simulation.pptx.
 
-## Farah: slides 1–8, the paper and its data (about 3.0 min)
+## Farah: slides 1–10, the paper, what we did, the model and its data (about 4.1 min)
 
 **1. Modeling and Simulation of a Bank Queuing System**
 
-Good morning. Our mini-project is the paper Modeling and Simulation of a Bank Queuing System. We rebuilt its simulation in Python, checked it, and analysed the results with graphs and hypothesis tests. I am Farah and I present the paper. Abdallah shows our simulator, and Ahmed presents the results.
+Good morning. Our mini-project is the paper Modeling and Simulation of a Bank Queuing System. We rebuilt its simulation in Python, checked it, and analysed the results with graphs and hypothesis tests. I am Farah and I present the paper. Abdallah explains our simulator, Moaaz shows how we checked it, and Ahmed presents the results.
 
 **2. Outline of the talk**
 
@@ -22,55 +22,37 @@ The authors observed the bank for one day, fitted distributions, and built the m
 
 **5. 1  Motivation: what the paper leaves open**
 
-This is the paper's result, the mean wait of each alternative. Each value comes from only five runs, with no interval and no test, so we cannot tell if 9.07 and 9.89 minutes really differ. The new counter's speed and the cost are not given either. So we rebuilt the model, ran a hundred days per alternative, and tested the results.
+This is the paper's result, the mean wait after each change. Each value comes from only five runs, with no interval and no test, so we cannot tell if 9.07 and 9.89 minutes really differ. The new counter's speed and the cost are not given either.
 
-**6. 2  The model: customers, lines and counters**
+**6. 1  What we did: the paper's study, step by step**
+
+So this is our project. The top row is the paper, the bottom row is us, with the same six steps. We took their measured inputs and repeated the chi-squared test. Instead of WITNESS we wrote our own program in Python. We checked it with a formula, with a second program and against the paper. We ran a hundred days instead of five, and used graphs and t-tests. The result: alternative four is confirmed.
+
+**7. 2  The model: customers, lines and counters**
 
 This is the bank. Customers take a ticket until half past four. Type one is deposits and transfers, type two is prime-account customers, who are called first. Both wait in Q2 for counter 2 or counter 3.
 
 Type three customers want information and go to the table until 12:15, then join Q2. Counter 2 closes at five and breaks down about every three hours; counter 3 stays until the bank is empty.
 
-**7. 2  The model: input data**
+**8. 2  The four changes the paper tests**
+
+These are the setups you will see in every result. A bar shows how long a counter is open, and red is what changes. One trains the tellers, so they are faster. Two opens a new counter, counter 1. Three also removes the service table: in III.a the new counter stays until five, in III.b only until one o'clock. Four has three counters, no table, and everybody stops at five.
+
+**9. 2  The model: input data**
 
 These are the inputs measured in that one day: exponential gaps for types one and three, a uniform gap for type two, exponential service at the counters, and about ten minutes at the table.
 
-**8. 2  Input data: the chi-squared test**
+**10. 2  Input data: the chi-squared test**
 
-Are the arrivals really exponential? The bars compare the paper's observed counts with the counts an exponential distribution expects. The chi-squared statistic is 10.96, the same as the paper's, and below the critical value 12.59 for six degrees of freedom. So we keep the null hypothesis: the arrivals are exponential. Now Abdallah will show our simulator.
+Are the arrivals really exponential? The bars compare the paper's observed counts with the counts an exponential distribution expects. The chi-squared statistic is 10.96, the same as the paper's, and below the critical value 12.59 for six degrees of freedom. The p-value is 0.09. So we keep the null hypothesis: the data do not contradict exponential arrivals. Now Abdallah shows our simulator.
 
-## Abdallah: slides 9–18, our simulator, its code and how we checked it (about 5.1 min)
+## Abdallah: slides 11–15, our simulator and the live app (about 2.9 min)
 
-**9. 3  Our simulator: the event loop**
+**11. 3  Our simulator: the event loop**
 
 Thank you Farah. Our simulator is a discrete-event simulation in plain Python. Future events wait in a list sorted by time; we take the earliest and the clock jumps to it.
 
 An arrival joins a line, a departure frees a counter, a breakdown or repair switches counter 2, and a closing time shuts something. After each event every free counter calls the next customer, type two first. We repeat until the bank is empty.
-
-**10. 3  Code: the event list and the clock**
-
-This is the heart of the code, shortened, with its real line numbers.
-
-One. push books an event on a heap, so the earliest is always on top.
-
-Two. The loop pops the earliest event and the clock jumps to its time.
-
-Three. An arrival joins its line: the table line, the priority line, or Q2.
-
-Four. It books the next arrival of its type, but only before 16:30.
-
-Five. Then every free counter calls the next customer.
-
-**11. 3  Code: who is called next**
-
-This function decides who is served next.
-
-One. A counter that broke down during a service goes down now that it is free, for twelve minutes.
-
-Two. Prime-account customers are taken first, otherwise the first in Q2, and the wait from the ticket to this call is recorded. It is the number the whole study is about.
-
-Three. The service time is drawn and the departure is booked.
-
-Four. Free counters call in random order, as in a real branch.
 
 **12. 3  Example: one morning, event by event**
 
@@ -82,96 +64,102 @@ Twelve minutes after the breakdown counter 2 is repaired and both counters serve
 
 A type three customer goes to the table, counter 2 breaks down again, and the line Q2 starts to form.
 
-**13. 3  Code: same customers, many days**
+**13. 3  The system: what goes in**
 
-Two more pieces turn one day into a statistical study.
+We put the simulator behind a small app, so you can use it without seeing any code. On the left are the inputs, and they start with the paper's numbers. You pick today's bank or an alternative, set how fast each counter is and when it closes, open or close the table, and change the number of customers and the breakdowns.
 
-One. Each day has one random stream for arrivals and one for services, so every alternative sees the same customers. These are common random numbers.
+**14. 3  The system running: the same day in two banks**
 
-Two. ci gives the mean and the half-width of its 95 percent interval with Student's t.
+We press play. This is one day: today's bank on the left, alternative four on the right, and the same customers walk into both.
 
-Three. replicate runs a hundred days and reports every output this way.
+Each dot is a person waiting. Counter 2 breaks down before eleven and a line starts. At 12:15 the table closes and its customers join the line. Around four o'clock 32 people wait on the left and 6 on the right. At half past four the tickets stop and the lines empty. The last customer leaves today's bank at 18:25, and with three counters at 16:39. The mean wait is 42 minutes against 5.5. That is one day.
 
-**14. 4  Verification: the M/M/m special case**
+**15. 3  The system: what comes out**
 
-Does the code do what the model says? With shifts, priority, breakdowns and the table switched off, the bank is a plain M/M/m queue with an exact formula, Erlang-C. In all five test cases the formula falls inside our 95 percent interval, on the dashed line.
+Then we run a hundred days. The app gives every output as a mean with its 95 percent interval, next to today's bank with the same customers: the wait falls from 41 to 5 minutes. It also runs the paired t-test and gives the decision. Let me show it live. [live app] Now Moaaz shows how we checked it.
 
-**15. 4  Code: the same bank again in SimPy**
+## Moaaz: slides 16–21, how we checked it (about 3.3 min)
 
-To check the full bank, we built it a second time with the SimPy library, where every teller is a process. It shares no code with our simulator and uses other random numbers.
+**16. 4  Verification: the M/M/m special case**
 
-One. A teller waits for a customer, a breakdown alarm, or its closing time, whichever comes first.
+Thank you Abdallah. Does the code do what the model says? We switch off shifts, priority, breakdowns and the table, and our own simulator becomes a plain M/M/m queue with an exact formula, Erlang-C. In all five test cases the formula falls inside our 95 percent interval, on the dashed line.
 
-Two. It records the customer's wait.
+**17. 4  SimPy check: a second program agrees**
 
-Three. It serves and loops back.
+The formula only checks the plain queue. To check the full bank we built it a second time with the SimPy library, where every teller is a process. The two programs use different random numbers, so the samples are independent and we use the two-sample t-test. The null hypothesis is equal means. We keep it for all six setups; the smallest p is 0.09. A test that keeps H zero can simply lack data, so we also ran three thousand days: the largest gap is 0.4 minutes, inside its interval.
 
-**16. 4  Our model against SimPy: two-sample t-test**
+**18. 4  Little's law finds 141 customers in the paper**
 
-Do the two implementations agree? Each bar is a mean with its 95 percent interval, a hundred days each. The samples are independent, so we use the two-sample t-test with the null hypothesis that the means are equal. Every p-value is above five percent, the smallest 0.07, so we keep it for all six setups. A coding mistake would have to be made twice to survive this.
+Now the paper. It says its model had 129 customers a day; ours has 140. Who is right? Little's law can tell us. L equals lambda W, so the number of customers is L times the run length over W, and the paper prints L and W for every alternative. We add the eight customers of the table where it is open.
 
-**17. 4  Validation: one-sample t-test against the paper**
+Five of the six tables give 141, the same as our simulation. For alternative four that works only if the run ended at 17:00. Alternative one is the odd one out, probably a misprint. So our customers match the paper's own results.
 
-Does our model reproduce the paper? The dots are our means with 95 percent intervals, the diamonds the paper's values. The null hypothesis is that our true mean equals the paper's. The current bank matches, p 0.59, and so does training. Every setup with a third counter is rejected: our waits are about half of the paper's.
+**19. 4  Validation: today's bank matches the paper**
 
-**18. 4  Why the three-counter results differ**
+Do the waits match? The paper's value is a mean of only five runs, so it is uncertain too, and the grey intervals show that. The t-test uses both uncertainties. The current bank agrees, p 0.92, and so does training. With a third counter our waits are about half of the paper's, and three of those four differ significantly. Next we look for the reason.
 
-Why half? The paper never gives the new counter's speed; we assumed 6.92 minutes, the mean of the other two. With a slower new teller the wait grows, and at twelve minutes per customer we get 9.1 minutes, right at the paper's 9.07. The ranking does not change. Now Ahmed presents the results.
+**20. 4  Is it bad luck in five runs?**
 
-## Ahmed: slides 19–31, the results in graphs and hypothesis tests (about 4.7 min)
+Maybe the paper just had five unlucky days. So we repeated its five-day experiment six hundred times. For the current bank 39.47 is an ordinary result: 44 percent are at least that high. For alternative two only 0.7 percent reach 9.07. So it is not luck.
 
-**19. 5  Scatter diagrams: what is one observation**
+**21. 4  Is it a slow new teller?**
 
-Thank you Abdallah. First, what counts as one observation? A scatter diagram plots each value against the next. Customers one after another lie on a line: r one is 0.83. They wait together, so they are not independent.
+The paper never gives the new teller's speed; we assume 6.92 minutes. A teller at twelve minutes would give the paper's wait of nine minutes. But then the teller would be busy 83 percent of the shift, and the paper's own table says 60. So a slow teller is ruled out too. The cause stays open; it is probably a rule in the WITNESS model that the paper does not describe. Now Ahmed presents the results.
 
-Days one after another are scattered: r one is 0.06, inside the bound 0.20. Days are independent, so every interval and test from here uses the hundred daily means.
+## Ahmed: slides 22–33, the results in graphs and hypothesis tests (about 5.2 min)
 
-**20. 5  Histogram of 100 days and the mean**
+**22. 5  Scatter diagrams: one day is one observation**
 
-The hundred daily means of the current bank, in ten bins. Days range from 6 to 140 minutes and are skewed. By the central limit theorem their mean is still close to normal, so the interval holds: 40.9 plus or minus 5.1 minutes, the bracket at the top.
+Thank you Moaaz. First, what counts as one observation? A scatter diagram plots each value against the next. Customers one after another lie on a line: r one is 0.83. They wait together, so they are not independent.
 
-**21. 5  Time series plot: the line over the day**
+Days one after another are scattered: r one is 0.05, inside the bound 0.20. Days are independent, so every interval and test from here uses the hundred daily means.
 
-The length of Q2 through the day, averaged over a hundred days. Today the line grows all day, because two counters are 99 percent busy, and only shrinks after the tickets stop at 16:30. Training slows it, III.b helps only until one o'clock, and with three counters all day the line stays near two people.
+**23. 5  Histogram: today's bank is slow and unpredictable**
 
-**22. 5  Histograms of every wait**
+The hundred daily means of the current bank, in ten bins. Days range from 5 to 140 minutes and are skewed. By the central limit theorem their mean is still close to normal, so the interval holds: 40.6 plus or minus 5.1 minutes, the bracket at the top.
 
-Every customer's wait, 13,403 customers for the current bank. Both histograms are skewed: today the mean is 42 minutes but the median only 27, and 62 percent wait over fifteen minutes. With alternative four, 82 percent wait under ten minutes and only 11 percent over fifteen.
+**24. 5  Time series: with two counters the line grows all day**
 
-**23. 5  Box plots: six alternatives, 100 days each**
+The length of Q2 through the day, averaged over a hundred days. Today the line grows all day, because the customers bring 99 percent of the work two counters can do, and only shrinks after the tickets stop at 16:30. Training slows it, III.b helps only until one o'clock, and with three counters all day the line stays near two people.
 
-Each box is the hundred daily means of one alternative: lowest, quartiles, median and highest. The grey diamond is the paper's five-run mean. The current bank and III.b vary a lot. The three setups with a third counter all day are low and stable, and their boxes overlap, so we need a test to rank them.
+**25. 5  Histograms: with IV most customers hardly wait**
 
-**24. 6  Paired t-test: which changes matter**
+Every customer's wait, 13,403 customers for the current bank. Both histograms are skewed: today the mean is 42 minutes but the median only 27, and 61 percent wait over fifteen minutes. With alternative four, 82 percent wait under ten minutes and only 12 percent over fifteen.
 
-Which changes really matter? Day i has the same customers in every alternative, so we test the daily differences with the paired t-test. An interval that crosses zero means no significant difference. Training saves 15 minutes and the third counter another 21, both p below 0.001. Keeping counter one all afternoon saves 15 more. But removing the table changes nothing, p 0.053, and III.a and IV are identical every day. So II and IV wait the same, and cost decides.
+**26. 5  Box plots: a third counter tames the bad days**
 
-**25. 6  How many days are enough**
+Each box is the hundred daily means of one alternative: lowest, quartiles, median and highest. The grey diamond is the paper's five-run mean. The current bank and III.b vary a lot. The three setups with a third counter all day are low and stable: the worst day with four is 34 minutes, against 140 today. Their boxes overlap, so we need a test to rank them.
 
-The paper used five runs. With five of our days the interval is plus or minus 17 minutes; with a hundred it is plus or minus 5. With five days even the paired test cannot tell II from III.a, p 0.76. So the paper could not rank its close alternatives.
+**27. 6  Paired t-test: the third counter saves the most**
 
-**26. 6  More customers**
+The headline first: today's bank against alternative four, 35 minutes less, p below 0.001. Day i has the same customers in every alternative, so we test the daily differences with the paired t-test. An interval that crosses zero means no significant difference. Training saves 15 minutes, and a third counter saves 22 more than training. Sending counter one home at 13:00 costs 14.
 
-What if the bank gets busier? With ten and twenty percent more customers the current bank goes from 41 to 86 minutes, while alternative four only goes to 12. The recommendation holds.
+Removing the table is the close call: 0.8 minutes, p 0.018. With several tests that is not convincing, so we ran three thousand days: 0.73 plus or minus 0.12. It is real, but less than a minute. III.a and IV serve customers in the same way, so only the paid hours differ.
 
-**27. 6  Staff time and waiting**
+**28. 6  Sample size: five days are not enough**
 
-Since II and IV wait the same, cost decides. Today the bank pays 20 staff hours a day and customers wait 91 hours. Alternative four adds 3 staff hours and removes 79 hours of waiting. II waits the same but pays more for the table. So we agree with the paper: alternative four.
+The paper used five runs. With five of our days the interval is plus or minus 17 minutes; with a hundred it is plus or minus 5. In our six hundred five-day experiments, alternative two beat III.a only 71 percent of the time, although it is truly better. So five runs cannot rank close alternatives.
 
-**28. Live demo: try it yourself**
+**29. 6  More customers: the third counter still holds**
 
-We also built a version that runs in any browser. You pick an alternative, change the tellers, the table or the number of customers, play one day, or run a hundred days. Let me show it. If the network fails, the same demo is in the repository as a video.
+What if the bank gets busier? With ten and twenty percent more customers the current bank goes from 41 to 85 minutes, while alternative four only goes to 12. So the third counter is still enough.
 
-**29. Summary**
+**30. 6  Cost: 3 staff hours save 79 customer hours**
 
-To conclude. The input data pass the chi-squared test, our simulator matches the exact formula, SimPy and the paper's current bank. One day is one observation. A third counter cuts the wait from about forty to five minutes, II and IV cannot be told apart, so the cheaper IV wins. And five runs are too few to rank close alternatives. Thank you.
+The paper names cost but gives no numbers, so we count hours. Today the bank pays 20 staff hours a day and customers wait 91 hours. Alternative four adds 3 staff hours and removes 79 hours of waiting.
 
-**30. References**
+II is less than a minute faster but needs 2.6 more staff hours for the table. III.a and IV are practically tied. And if the bank cannot pay any more hours, III.b halves the waiting with the staff hours of today. So we support the paper: a third counter and no table.
+
+**31. Summary: a third counter and no table**
+
+To conclude, here are all six setups. A third counter all day cuts the wait from about 41 to 5 minutes, and the paired tests confirm it. Keeping the table saves less than a minute more, so we support the paper's choice. Today's bank matches the paper; the three-counter waits do not, and we showed that neither luck nor a slow teller explains it. And five runs are too few to rank close alternatives. Thank you.
+
+**32. References**
 
 These are our sources.
 
-**31. Thank you Questions**
+**33. Thank you Questions**
 
 Thank you. We are happy to take questions.
 
-Total: 1661 words, about 12.8 minutes.
+Total: 2011 words, about 15.5 minutes.

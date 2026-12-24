@@ -1,9 +1,10 @@
-"""Every number of the mini-project: runs bank_sim.py and writes results.json (about 10 s).
+"""Every number of the mini-project: runs bank_sim.py and writes results.json (under a minute).
 
     python3 run_experiments.py
 """
 import json
 import statistics
+from multiprocessing import Pool
 from pathlib import Path
 
 import bank_sim as B
@@ -30,10 +31,13 @@ def main():
     rows, chi, n = B.chi_squared()
     res["chi2"] = dict(rows=rows, total=chi, n=n, df=len(rows) - 1 - 1, critical=12.592)
 
-    # 2. verification: the event loop against the Erlang-C formula (plain M/M/m, long runs, 30 seeds)
+    # 2. verification: simulate() itself, everything special switched off, against the Erlang-C formula (plain M/M/m, long runs, 30 seeds)
     ver = []
-    for m, lam, Ts in ((1, 0.10, 7.0), (2, 0.20, 7.0), (2, 0.26, 7.0), (3, 0.286, 6.92), (3, 0.38, 6.92)):
-        sims = [B.mmm_check(m, lam, Ts, seed) for seed in range(1, 31)]
+    cases = ((1, 0.10, 7.0), (2, 0.20, 7.0), (2, 0.26, 7.0), (3, 0.286, 6.92), (3, 0.38, 6.92))
+    with Pool() as pool:
+        runs = pool.starmap(B.mmm_check, [(*c, seed) for c in cases for seed in range(1, 31)])
+    for j, (m, lam, Ts) in enumerate(cases):
+        sims = runs[30 * j:30 * (j + 1)]
         mean, hw = B.ci(sims)
         ver.append(dict(m=m, lam=lam, Ts=Ts, rho=lam * Ts / m, sim=[mean, hw], theory=B.mmm_wait(m, lam, Ts)))
     res["verification"] = ver
@@ -65,13 +69,15 @@ def main():
                      for key in ("Current", "I", "II", "IIIb", "IV")}
 
     # 7. the new counter's speed (the paper does not give it): alternative II with a slower new teller
-    sp = {}
+    sp, busy = {}, {}
     keep = B.SCENARIOS["II"]["counters"][0]
     for mean in (6.92, 8.0, 10.0, 12.0):
         B.SCENARIOS["II"]["counters"][0] = ("Counter 1", mean, B.T_17, False)
-        sp[str(mean)] = B.replicate("II", R=R)["wait_Q2"]
+        r = B.replicate("II", R=R)
+        sp[str(mean)] = r["wait_Q2"]
+        busy[str(mean)] = [100 * v for v in r["busy Counter 1"]]     # % of its 465 min shift, as in the paper's Table IV
     B.SCENARIOS["II"]["counters"][0] = keep
-    res["new_counter_speed"] = sp
+    res["new_counter_speed"], res["new_counter_busy"] = sp, busy
 
     # 8. staffing against waiting: teller-hours paid per day and customer-hours spent waiting per day
     cost = {}

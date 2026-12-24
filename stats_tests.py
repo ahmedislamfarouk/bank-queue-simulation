@@ -1,6 +1,6 @@
 """Statistical analysis of the simulation output with the tools of lecture 9 (Statistical Tools in Performance
 Evaluation): numerical summaries, histograms, box plots, time series and scatter diagrams with the auto-correlation
-coefficient, the sampling distribution of the mean, and hypothesis tests. Writes stats.json (about 15 s).
+coefficient, the sampling distribution of the mean, and hypothesis tests. Writes stats.json (a few seconds).
 
     python3 stats_tests.py
 
@@ -9,6 +9,7 @@ One observation = one simulated day (seeds 1..100, the same days as results.json
 import json
 import math
 import statistics
+from multiprocessing import Pool
 from pathlib import Path
 
 from scipy import stats as S
@@ -17,6 +18,7 @@ import bank_sim as B
 import bank_simpy as BS
 
 R = 100
+R_LONG = 3000                # the long run: settles what 100 days cannot, and gives 600 five-day experiments
 ALPHA = 0.05
 HERE = Path(__file__).resolve().parent
 RES = json.loads((HERE / "results.json").read_text())
@@ -59,6 +61,27 @@ def t_test(stat, df):
     return dict(t=stat, df=df, p=p, crit=S.t.ppf(1 - ALPHA / 2, df), reject=bool(p < ALPHA))
 
 
+def day_wait(key, seed):
+    return B.simulate(B.SCENARIOS[key], seed)["wait_Q2"]
+
+
+def little(paper):
+    """Customers per day hidden in the paper's own tables. Little's law, L = lambda W, over a run of T minutes gives
+    N = L T / W customers through Q2; add the table's own customers (Q3: L = 0.04, W = 3.03) when it is open.
+    Second route: busy minutes / mean service time, counters 1 and 2 over their shift and counter 3 over 600 min."""
+    q3 = 0.04 * 600 / 3.03
+    svc = {"Counter 1": 6.92, "Counter 2": 6.7, "Counter 3": 7.14}
+    out = {}
+    for k in ORDER:
+        v = paper[k]
+        extra = q3 if "Table" in v["busy"] else 0.0
+        mean = {**svc, "Counter 2": 6.2, "Counter 3": 6.5} if k == "I" else svc
+        T = {"Counter 1": 225 if k == "IIIb" else 465, "Counter 2": 465, "Counter 3": 465 if k == "IV" else 600}
+        out[k] = dict(n600=v["length"] * 600 / v["wait"] + extra, n465=v["length"] * 465 / v["wait"] + extra,
+                      busy=sum(v["busy"][c] / 100 * T[c] / mean[c] for c in v["busy"] if c != "Table") + extra)
+    return out
+
+
 def main():
     days = {k: [B.simulate(B.SCENARIOS[k], seed) for seed in range(1, R + 1)] for k in ORDER}
     dw = {k: [d["wait_Q2"] for d in days[k]] for k in ORDER}
@@ -93,12 +116,32 @@ def main():
     out["clt"] = dict(hist=histogram(x, k, lo, hi), mean=sm["mean"], s=sm["s"], t=tc,
                       hw=tc * sm["s"] / math.sqrt(R), z_hw=1.96 * sm["s"] / math.sqrt(R))
 
-    # validation: one-sample t-test of our mean against the paper's reported mean, H0: mu = mu_paper
+    # validation against the paper, H0: both simulate the same mean. The paper's value is itself a mean of only 5
+    # runs, so it carries noise too: se = s sqrt(1/100 + 1/5), taking the paper's days to vary as much as ours.
+    n5 = PAPER["replications"]
     out["vs_paper"] = {}
     for k in ORDER:
         sm, mu0 = out["days"][k], PAPER[k]["wait"]
-        out["vs_paper"][k] = dict(mu0=mu0, mean=sm["mean"], s=sm["s"],
-                                  **t_test((sm["mean"] - mu0) / (sm["s"] / math.sqrt(R)), R - 1))
+        se = sm["s"] * math.sqrt(1 / R + 1 / n5)
+        out["vs_paper"][k] = dict(paper=mu0, mean=sm["mean"], s=sm["s"], se=se, hw=tc * sm["s"] / math.sqrt(R),
+                                  hw_paper=tc * sm["s"] / math.sqrt(n5), **t_test((sm["mean"] - mu0) / se, R - 1))
+
+    # the same question without normal theory: repeat the paper's 5-day experiment 600 times
+    with Pool() as pool:
+        lw = {k: pool.starmap(day_wait, [(k, seed) for seed in range(1, R_LONG + 1)], chunksize=50) for k in ORDER}
+    five = {k: [statistics.fmean(lw[k][i:i + n5]) for i in range(0, R_LONG, n5)] for k in ORDER}
+    out["five_runs"] = {k: dict(share_ge=sum(v >= PAPER[k]["wait"] for v in five[k]) / len(five[k]), n=len(five[k]),
+                                lo=min(five[k]), hi=max(five[k]), mean_long=statistics.fmean(lw[k])) for k in ORDER}
+    out["five_runs"]["Current"]["hist"] = histogram(five["Current"], 16, 0.0, 128.0)
+    out["five_runs"]["II"]["hist"] = histogram(five["II"], 14, 0.0, 14.0)
+    d = [a - b for a, b in zip(lw["II"], lw["IIIa"])]
+    sd = statistics.stdev(d)
+    out["long"] = dict(R=R_LONG, a="II", b="IIIa", dbar=statistics.fmean(d), sd=sd, hw=1.96 * sd / math.sqrt(R_LONG),
+                       **t_test(statistics.fmean(d) / (sd / math.sqrt(R_LONG)), R_LONG - 1),
+                       right_order_5=sum(a < b for a, b in zip(five["II"], five["IIIa"])) / len(five["II"]),
+                       days_for_1min=math.ceil((1.96 * statistics.stdev(lw["Current"])) ** 2))
+    out["little"] = little(PAPER)
+    out["chi2_p"] = S.chi2.sf(RES["chi2"]["total"], RES["chi2"]["df"])
 
     # two independent implementations: two-sample (Welch) t-test, H0: mu_ours = mu_SimPy
     out["vs_simpy"] = {}
@@ -113,7 +156,7 @@ def main():
 
     # alternatives: paired t-test on the daily differences (common random numbers), H0: mu_A = mu_B
     out["paired"] = []
-    for a, b in (("Current", "I"), ("I", "II"), ("II", "IIIa"), ("IIIa", "IIIb"), ("II", "IV"), ("IIIa", "IV")):
+    for a, b in (("Current", "I"), ("I", "II"), ("II", "IIIa"), ("IIIa", "IIIb"), ("Current", "IV"), ("IIIa", "IV")):
         d = [x - y for x, y in zip(dw[a], dw[b])]
         dm, sd = statistics.fmean(d), statistics.stdev(d)
         row = dict(a=a, b=b, dbar=dm, sd=sd, n=R)
@@ -125,11 +168,6 @@ def main():
             va, vb = statistics.variance(dw[a]) / R, statistics.variance(dw[b]) / R
             row["t_unpaired"] = (statistics.fmean(dw[a]) - statistics.fmean(dw[b])) / math.sqrt(va + vb)
         out["paired"].append(row)
-
-    # five days, as in the paper: can the paired test separate II and III.a?
-    d5 = [x - y for x, y in zip(dw["II"][:5], dw["IIIa"][:5])]
-    out["five_days"] = dict(a="II", b="IIIa", dbar=statistics.fmean(d5), sd=statistics.stdev(d5),
-                            **t_test(statistics.fmean(d5) / (statistics.stdev(d5) / math.sqrt(5)), 4))
 
     (HERE / "stats.json").write_text(json.dumps(out, indent=1))
     for k in ORDER:
@@ -144,7 +182,10 @@ def main():
           " r1 days", round(ind["r1_days"], 3), "bound", ind["bound"])
     print("clt", {k: v for k, v in out["clt"].items() if k != "hist"}, out["clt"]["hist"]["count"])
     print("customers", {k: {kk: round(vv, 2) for kk, vv in v.items() if kk != "hist"} for k, v in out["customers"].items()})
-    print("five days", out["five_days"])
+    for k in ORDER:
+        print(k, {a: round(b, 3) for a, b in out["five_runs"][k].items() if a != "hist"},
+              {a: round(b, 1) for a, b in out["little"][k].items()})
+    print("long", out["long"], "chi2 p", out["chi2_p"])
 
 
 if __name__ == "__main__":
