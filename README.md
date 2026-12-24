@@ -4,8 +4,9 @@ A Python rebuild of the bank simulation in N. Madadi et al., *Modeling and Simul
 IEEE CIMSim 2013 ([doi 10.1109/CIMSim.2013.41](https://doi.org/10.1109/CIMSim.2013.41)).
 Mini-project for Performance Evaluation, Alamein International University. Team: Ahmed, Abdallah, Farah, Moaaz.
 
-**[Try it in your browser](https://ahmedislamfarouk.github.io/bank-queue-simulation/)**: change the tellers, the
-customers and the breakdowns, then watch a day or run 100 days. Nothing to install.
+**[Open the live app](https://ahmedislamfarouk.github.io/bank-queue-simulation/app/)**: set the counters, the customers and the
+breakdowns, watch a day, run up to 300 days. Nothing to install; the first load takes up to a minute because Python runs inside your
+browser. A [lighter version](https://ahmedislamfarouk.github.io/bank-queue-simulation/) opens at once.
 
 ![One simulated day: the current bank (grey) and alternative IV (blue) get the same 142 customers](docs/demo.gif)
 
@@ -16,6 +17,9 @@ choice, a third teller and no information table.*
 ## The app: inputs, run, outputs
 
 ![The app during a run](docs/app.png)
+
+Live at [ahmedislamfarouk.github.io/bank-queue-simulation/app](https://ahmedislamfarouk.github.io/bank-queue-simulation/app/), or on your
+own computer:
 
 ```bash
 pip install -r requirements.txt
@@ -50,7 +54,7 @@ intervals and a paired t-test against today's bank), or compare all the setups. 
 | III.b | as III.a, counter 1 only until 13:00 | 19.4 ± 2.8 | 32.07 |
 | IV | as III.a, every counter to 17:00 | **5.2 ± 0.9** | 10.88 |
 
-![Mean wait per alternative, paper and ours](figures/waits.png)
+![Mean wait per alternative, paper and ours](docs/figs/waits.png)
 
 - The current bank and alternative I match the paper.
 - With a third counter our waits are about half the paper's. We tested two explanations and ruled both out:
@@ -65,7 +69,7 @@ intervals and a paired t-test against today's bank), or compare all the setups. 
 
 ## Checks and extra experiments
 
-![Our simulator against the independent SimPy model](figures/crosscheck.png)
+![Our simulator against the independent SimPy model](docs/figs/crosscheck.png)
 
 **Second implementation.** `bank_simpy.py` builds the same bank with SimPy: every teller and customer stream is a
 process and the line is a priority store. It shares only the input data with `bank_sim.py` and uses other random numbers. Over
@@ -75,13 +79,13 @@ interval every time (`crosscheck.py`).
 
 | | |
 |---|---|
-| ![Chi-squared test of the arrival data](figures/chi2.png) | ![Simulation against the Erlang-C formula](figures/verification.png) |
+| ![Chi-squared test of the arrival data](docs/figs/chi2.png) | ![Simulation against the Erlang-C formula](docs/figs/verification.png) |
 | **Input data.** Chi-squared 10.96 < 12.59, p = 0.09, so exponential arrivals are not rejected (paper: 10.958). | **Verification.** The simulator agrees with the exact M/M/m formula in all 5 test cases. |
-| ![Line length over the day](figures/profile.png) | ![Confidence interval against number of days](figures/reps.png) |
+| ![Line length over the day](docs/figs/profile.png) | ![Confidence interval against number of days](docs/figs/reps.png) |
 | **The line over the day.** Types 1 and 2 alone bring 99% of the work 2 counters can do, so the line grows until the ticket machine stops at 16:30. | **How many days.** 5 days give ± 16.7 min. 100 days give ± 5.1 min. |
-| ![Waits over 15 and 30 minutes](figures/tail.png) | ![Mean wait with more customers](figures/growth.png) |
+| ![Waits over 15 and 30 minutes](docs/figs/tail.png) | ![Mean wait with more customers](docs/figs/growth.png) |
 | **Long waits.** Share of customers who wait over 15 and 30 minutes. | **More customers.** Arrival rates × 1.1 and × 1.2. |
-| ![Staff hours against customer waiting hours](figures/cost.png) | |
+| ![Staff hours against customer waiting hours](docs/figs/cost.png) | |
 | **Cost.** IV adds about 3 staff hours a day and saves about 79 customer hours of waiting. | |
 
 ## Statistical analysis of the results
@@ -106,8 +110,8 @@ day: 100 days per alternative.
   - Keeping the table (II against III.a) is close at 100 days (p = 0.018). Over 3000 days it saves 0.73 ± 0.12 min: real
     but small, and it costs 2.6 more staff hours a day.
 
-![Box plots of the daily waits](figures/boxes.png)
-![The paper's 5-day experiment repeated 600 times](figures/five_runs.png)
+![Box plots of the daily waits](docs/figs/boxes.png)
+![The paper's 5-day experiment repeated 600 times](docs/figs/five_runs.png)
 
 ## Slides
 
@@ -124,7 +128,7 @@ and its outputs, and mostly graphs of the results. The code is in the backup sli
 | [`presentation/speaker_guide.pdf`](presentation/speaker_guide.pdf) | each slide with who presents it, what to say and likely questions |
 | [`presentation/script.md`](presentation/script.md) | the spoken text only |
 | [`Findings_Summary.pdf`](Findings_Summary.pdf) | the findings on two pages, built by `make_summary.py` |
-| [`app.py`](app.py) | the Streamlit app |
+| [`app.py`](app.py) | the Streamlit app; `make_web_app.py` builds its web version in `docs/app/` |
 | [`Bank_Report.pdf`](Bank_Report.pdf) | the report, 14 pages |
 | [`Bank_Queue_Simulation.ipynb`](Bank_Queue_Simulation.ipynb) | the notebook: the code explained step by step, with every output |
 | [`bank_sim.py`](bank_sim.py) | the simulator |

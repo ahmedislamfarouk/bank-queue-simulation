@@ -167,15 +167,20 @@ def bank_html(title, sc, day, trace, times, t):
 
 def line_svg(runs, t, end):
     """Customers waiting against the time of day, drawn up to minute t."""
-    W, H, L, BOT, TOP = 1000, 190, 40, 26, 14
+    W, H, L, BOT, TOP = 1000, 205, 62, 44, 8
     top = max(5, max(s[1] for *_, tr, _ in runs for s in tr))
     X, Y = (lambda m: L + (W - L - 10) * m / end), (lambda q: H - BOT - (H - BOT - TOP) * q / top)
     step = next(s for s in (2, 5, 10, 20, 50, 100, 200, 500, 1000) if top / s <= 4.5)
-    g = "".join(f"<line x1='{L}' x2='{W - 10}' y1='{Y(q):.1f}' y2='{Y(q):.1f}' stroke='{GRID}'/><text x='{L - 8}' "
+    g = "".join(f"<line x1='{L}' x2='{W - 10}' y1='{Y(q):.1f}' y2='{Y(q):.1f}' stroke='{GRID}'/><line x1='{L - 5}' x2='{L}' y1='{Y(q):.1f}' y2='{Y(q):.1f}' stroke='{INK}'/><text x='{L - 9}' "
                 f"y='{Y(q) + 5:.1f}' text-anchor='end'>{q}</text>" for q in range(0, top + 1, step))
     hours = 1 if end < 720 else 3
-    g += "".join(f"<text x='{X(m):.1f}' y='{H - 5}' text-anchor='middle'>{clock(m)[:5]}</text>"
+    g += "".join(f"<line x1='{X(m):.1f}' x2='{X(m):.1f}' y1='{H - BOT}' y2='{H - BOT + 5}' stroke='{INK}'/>"
+                 f"<text x='{X(m):.1f}' y='{H - 24}' text-anchor='middle'>{clock(m)[:5]}</text>"
                  for m in range(45, int(end) + 1, 60 * hours))
+    g += (f"<path d='M{L} {TOP}V{H - BOT}H{W - 10}' fill='none' stroke='{INK}' stroke-width='1.4'/>"
+          f"<text x='{(L + W) / 2}' y='{H - 5}' text-anchor='middle' font-size='15' fill='{INK}'>Time of day (h:min)</text>"
+          f"<text transform='translate(15 {(TOP + H - BOT) / 2}) rotate(-90)' text-anchor='middle' font-size='15' fill='{INK}'>"
+          "Customers waiting</text>")
     for color, _, _, _, tr, _ in runs:
         pts, q = [f"{X(0):.1f},{Y(0):.1f}"], 0
         for s in tr:
@@ -188,7 +193,7 @@ def line_svg(runs, t, end):
                   f"vertical-align:middle;margin-right:7px'></i>{r[1]}</span>" for r in runs)
     svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' font-family='sans-serif' font-size='14' "
            f"fill='{NOTE}'>{g}</svg>")                # as a picture: st.html drops inline svg
-    return (f"<div style='margin-top:8px;font-size:15px'><b style='margin-right:26px'>Customers waiting</b>{key}</div>"
+    return (f"<div style='margin-top:8px;font-size:15px'>{key}</div>"
             f"<img style='width:100%' src='data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}'>")
 
 
@@ -238,6 +243,12 @@ def watch(sc, opts):
 
 
 # ---- view 2: run many days --------------------------------------------------------------------------------------------
+def axis(**kw):
+    """Both axes drawn and named in dark ink, with ticks."""
+    return alt.Axis(**{**dict(domain=True, ticks=True, domainColor=INK, tickColor=INK, labelColor=INK, titleColor=INK, titleFontSize=15,
+                              labelFontSize=13, titlePadding=10), **kw})
+
+
 def scale_of(names):
     return alt.Scale(domain=names, range=[GREY, RED][-len(names):])
 
@@ -252,11 +263,11 @@ def mean_chart(days, R):
                 m, h = ci(w[:n])
                 rows.append(dict(Bank=name, Days=n, Mean=m, Low=max(0, m - h), High=m + h))
     base = alt.Chart(pd.DataFrame(rows)).encode(
-        x=alt.X("Days:Q", scale=alt.Scale(domain=[5, max(R, 6)], nice=False), title="Days simulated",
-                axis=alt.Axis(tickCount=8, grid=False)),
+        x=alt.X("Days:Q", scale=alt.Scale(domain=[5, max(R, 6)], nice=False), title="Number of simulated days",
+                axis=axis(tickCount=8, grid=False)),
         color=alt.Color("Bank:N", scale=scale_of(list(days)), legend=alt.Legend(orient="top", title=None)))
     tip = ["Bank", "Days"] + [alt.Tooltip(k, format=".1f") for k in ("Mean", "Low", "High")]
-    return (base.mark_area(opacity=0.16).encode(y=alt.Y("Low:Q", title="Mean wait, min"), y2="High:Q")
+    return (base.mark_area(opacity=0.16).encode(y=alt.Y("Low:Q", title="Mean wait (min)", axis=axis(tickCount=6)), y2="High:Q")
             + base.mark_line(strokeWidth=2.4).encode(y="Mean:Q")
             + base.mark_point(size=90, opacity=0).encode(y="Mean:Q", tooltip=tip)).properties(height=290)
 
@@ -265,10 +276,10 @@ def line_chart(days):
     rows = [dict(Bank=name, t=15 * j, Time=clock(15 * j), Waiting=statistics.fmean(d["profile"][j] for d in ds))
             for name, ds in days.items() for j in range(41)]
     base = alt.Chart(pd.DataFrame(rows)).encode(
-        x=alt.X("t:Q", title="Time of day", scale=alt.Scale(domain=[0, 600]),
-                axis=alt.Axis(values=list(range(45, 601, 60)), grid=False,
+        x=alt.X("t:Q", title="Time of day (h:min)", scale=alt.Scale(domain=[0, 600]),
+                axis=axis(values=list(range(45, 601, 60)), grid=False,
                               labelExpr="floor((datum.value + 555) / 60) + ':00'")),
-        y=alt.Y("Waiting:Q", title="Customers waiting, mean"),
+        y=alt.Y("Waiting:Q", title="Mean number waiting", axis=axis(tickCount=5)),
         color=alt.Color("Bank:N", scale=scale_of(list(days)), legend=alt.Legend(orient="top", title=None)))
     return (base.mark_line(strokeWidth=2.4) + base.mark_point(size=90, opacity=0).encode(
         tooltip=["Bank", "Time", alt.Tooltip("Waiting", format=".1f")])).properties(height=290)
@@ -284,8 +295,8 @@ def hist_chart(days):
             n = sum(k * step <= d["wait_Q2"] < (k + 1) * step for d in ds)
             rows.append(dict(Bank=name, lo=k * step, hi=(k + 1) * step, Days=n, Wait=f"{k * step} to {(k + 1) * step} min"))
     return alt.Chart(pd.DataFrame(rows)).mark_bar(stroke="white", strokeWidth=2).encode(
-        x=alt.X("lo:Q", title="Mean wait of the day, min", axis=alt.Axis(grid=False)), x2="hi:Q",
-        y=alt.Y("Days:Q", title="Days"), y2=alt.datum(0),
+        x=alt.X("lo:Q", title="Mean wait of the day (min)", axis=axis(grid=False)), x2="hi:Q",
+        y=alt.Y("Days:Q", title="Number of days", axis=axis(tickCount=4)), y2=alt.datum(0),
         color=alt.Color("Bank:N", scale=scale_of(list(days)), legend=None),
         row=alt.Row("Bank:N", sort=list(days), title=None, header=alt.Header(labelAnchor="start", labelFontSize=14, labelFontWeight="bold")),
         tooltip=["Bank", "Wait", "Days"]).properties(height=118, width=620)
@@ -383,11 +394,11 @@ def compare(sc, opts):
     df = pd.DataFrame(rows)
     best = df.loc[df.Mean.idxmin()]
     st.markdown(f"### Shortest wait: {best.Setup}, {best.Mean:.1f} ± {best.h:.1f} minutes")
-    y = alt.Y("Setup:N", sort=list(df.Setup), title=None, axis=alt.Axis(labelLimit=330, labelFontSize=14, ticks=False, domain=False))
+    y = alt.Y("Setup:N", sort=list(df.Setup), title="Bank setup", axis=axis(labelLimit=330, labelFontSize=14))
     base = alt.Chart(df).encode(y=y)
     tip = ["Setup"] + [alt.Tooltip(k, format=".1f") for k in ("Mean", "Low", "High")]
     layers = (base.mark_bar(size=22, cornerRadiusEnd=4).encode(
-                  x=alt.X("Mean:Q", axis=alt.Axis(tickCount=8), title="Mean wait in minutes, with its 95% interval" + ("; diamond = the paper" if as_paper else "")),
+                  x=alt.X("Mean:Q", axis=axis(tickCount=8), title="Mean wait in Q2 (min), with its 95% interval" + ("; diamond = the paper" if as_paper else "")),
                   color=alt.Color("Kind:N", scale=alt.Scale(domain=["Setup", "Your bank"], range=["#A6A6A6", RED]), legend=None), tooltip=tip)
               + base.mark_rule(strokeWidth=2, color=INK).encode(x="Low:Q", x2="High:Q"))
     if as_paper:

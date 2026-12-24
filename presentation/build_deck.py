@@ -40,6 +40,7 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN  # noqa: E402
 from pptx.oxml.ns import qn  # noqa: E402
 from pptx.util import Inches as I, Pt  # noqa: E402
 from lxml import etree  # noqa: E402
+import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import deck_figs as G  # noqa: E402
@@ -48,7 +49,7 @@ P.theme("paper")
 G.palette()
 # line art like the C8 talk: greys and ink for every chart, no blue; our own results are the dark ink series
 G.ACC, G.OURS_T = "2B2B2B", "E4E4E4"
-G.C.update(OURS="2B2B2B", OURS_T="FFFFFF", HOT="2B2B2B", HOT_T="E4E4E4", MID="2B2B2B")
+G.C.update(OURS="2B2B2B", OURS_T="E4E4E4", HOT="2B2B2B", HOT_T="E4E4E4", MID="2B2B2B")
 G.N.BAR.update({"ours": "2B2B2B", "hot": "2B2B2B"})
 import talk_figs as F  # noqa: E402
 import bank_sim as B  # noqa: E402
@@ -146,6 +147,16 @@ def img(s, name, x, y, w, h, align="c", valign="t", cred=None):
     if cred:
         credit(s, xi, yi + hi + 0.05, max(wi, 8.0), cred)
     return xi, yi, wi, hi
+
+
+def see_through(name):
+    """The picture with its white turned transparent: a pixel keeps its look on white and lets the slide show through."""
+    a = np.asarray(Image.open(HERE / "figs" / f"{name}.png").convert("RGB"), float) / 255
+    al = 1 - a.min(axis=2, keepdims=True)
+    rgb = np.where(al > 0, (a - (1 - al)) / np.maximum(al, 1e-6), 0)
+    out = f"{name}_clear"
+    Image.fromarray((np.dstack([rgb, al]).clip(0, 1) * 255).round().astype("uint8"), "RGBA").save(HERE / "figs" / f"{out}.png")
+    return out
 
 
 def ring(s, x, y, w, h, lw=3.5):
@@ -439,8 +450,10 @@ s, A = page("1  Motivation: what the paper leaves open",
             "and the cost are not given either.", src=SRC_PAPER + ", Figure 5")
 say(s, ["!!5 runs:!!  no interval\nno hypothesis test", "!!New counter:!!\nspeed not given",
         "!!Cost:!!  named, not measured", "!!Our goal:!!  rebuild, check\n100 days, then test"], w=8.6, pt=PT, gap=30)
-img(s, "paper_fig5", X0 + 9.4, 4.2, X1 - X0 - 9.4, 7.6,
-    cred="Madadi et al. 2013, Figure 5: mean wait in Q2 per alternative, 5 runs each")
+bx = img(s, "paper_fig5", X0 + 9.9, 4.2, X1 - X0 - 9.9, 7.3)
+N.txt(s.shapes, bx[0] - 0.3, bx[1] + bx[3] / 2, "Mean wait in Q2 (min)", "center", "center", 28, color=INK, rot=270)
+N.txt(s.shapes, bx[0] + bx[2] / 2, bx[1] + bx[3] + 0.1, "Alternative", "center", "top", 28, color=INK)
+credit(s, bx[0], bx[1] + bx[3] + 0.75, bx[2], "Madadi et al. 2013, Figure 5: mean wait in Q2 per alternative, 5 runs each")
 
 s, A = page("1  What we did: the paper's study, step by step",
             "So this is our project. The top row is the paper, the bottom row is us, with the same six steps. We took their "
@@ -553,7 +566,7 @@ s, A = page("3  The system: what goes in",
 say(s, ["!!Start from:!!  today's bank\nor an alternative", "!!Counters:!!  how many, how fast\nopen until when",
         "!!Table:!!  open or closed", "!!Customers:!!  30% fewer\nto 50% more", "!!Breakdowns:!!  how often\nhow long"],
     w=11.0, pt=PT, gap=30)
-img(s, "app_input", X0 + 11.6, 3.85, X1 - X0 - 11.6, 9.0)
+img(s, see_through("app_input"), X0 + 11.6, 3.85, X1 - X0 - 11.6, 9.0)
 
 VIDEO, POSTER = HERE / "figs" / "demo_deck.mp4", HERE / "figs" / "demo_deck.png"
 
@@ -610,7 +623,8 @@ s, A = page("3  The system: what comes out",
             src="app.py, alternative IV, 100 days")
 say(s, ["!!Run:!!  100 days\nsame customers", "!!Output:!!  mean ± interval", "!!Compare:!!  today's bank",
         "!!Test:!!  paired t-test\nand its decision"], w=7.6, pt=PT, gap=30)
-img(s, "app_output", X0 + 7.9, 3.95, X1 - X0 - 7.9, 8.8)
+say(s, ["!!Try it:!!  ahmedislamfarouk.github.io/bank-queue-simulation/app"], x=X0 + 7.9, y=11.9, w=XW - 7.9, pt=30)
+img(s, see_through("app_output"), X0 + 7.9, 3.95, X1 - X0 - 7.9, 8.8)
 
 s, A = page("4  Verification: the M/M/m special case",
             "Thank you Abdallah. Does the code do what the model says? We switch off shifts, priority, breakdowns and the table, and our "

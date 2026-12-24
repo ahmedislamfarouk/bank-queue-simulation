@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank Queue Simulator</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.css">
+<style>
+  #wait { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font: 20px sans-serif;
+          color: #222; background: #fff; z-index: 10; }
+  #wait b { font-size: 32px; }
+</style>
+</head>
+<body>
+<div id="wait"><b>Bank Queue Simulator</b><p>Loading Python in your browser. The first visit can take a minute.</p></div>
+<div id="root"></div>
+<script type="module">
+  import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.js";
+  mount({
+    requirements: ["altair", "pandas", "scipy"],
+    entrypoint: "app.py",
+    files: { "app.py": { url: "./app.py" }, "bank_sim.py": { url: "./bank_sim.py" }, "results.json": { url: "./results.json" } },
+    streamlitConfig: { "theme.base": "light", "theme.primaryColor": "#C92025", "theme.textColor": "#222222", "theme.secondaryBackgroundColor": "#F4F4F4", "theme.baseFontSize": 17, "client.toolbarMode": "minimal" },
+  }, document.getElementById("root"));
+  const t = setInterval(() => {
+    if ([...document.querySelectorAll("h1")].some(h => h.textContent.includes("Bank Queue"))) {
+      document.getElementById("wait").remove(); clearInterval(t);
+    }
+  }, 200);
+</script>
+</body>
+</html>

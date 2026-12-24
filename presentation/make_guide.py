@@ -206,7 +206,8 @@ ran every alternative for 100 simulated days. The results are analysed with the 
 <li>Moaaz ends slide 21: “Now Ahmed presents the results.”</li>
 <li>Slides 34–45 are backup, with all the code: show them only if asked.</li></ul>
 <h2>The live app, on slide 15 (about one minute)</h2><ul>
-<li>Before the talk: run <b>streamlit run app.py</b> in the project folder and leave the page open.</li>
+<li>Before the talk: open <b>ahmedislamfarouk.github.io/bank-queue-simulation/app</b> and leave the tab open; the first load takes up to a minute.</li>
+<li>No internet in the room? Run <b>streamlit run app.py</b> in the project folder. It is the same app.</li>
 <li>Watch one day: press <b>Play the day</b>. The line grows on the left and stays short on the right. Any click stops the clock.</li>
 <li>Run many days: press <b>Run 100 days</b>. Read the mean wait and the decision of the test.</li>
 <li>If there is time, set Counter 1 to work until 13:00 and run again: the wait goes up.</li>

@@ -34,7 +34,7 @@ tests = "\n".join(" & ".join(r) + r" \\" for r in [
 TEX = rf"""\documentclass[11pt,a4paper]{{article}}
 \usepackage[margin=2cm]{{geometry}}
 \usepackage{{graphicx,booktabs,enumitem,titlesec,xcolor}}
-\usepackage[T1]{{fontenc}}\usepackage{{helvet}}\renewcommand{{\familydefault}}{{\sfdefault}}
+\usepackage[T1]{{fontenc}}\usepackage{{newtxtext,newtxmath}}
 \definecolor{{r}}{{HTML}}{{C92025}}
 \titleformat{{\section}}{{\large\bfseries\color{{r}}}}{{}}{{0pt}}{{}}\titlespacing*{{\section}}{{0pt}}{{11pt}}{{4pt}}
 \setlist{{itemsep=3pt,topsep=3pt,leftmargin=1.3em}}\setlength{{\parindent}}{{0pt}}\setlength{{\parskip}}{{4pt}}

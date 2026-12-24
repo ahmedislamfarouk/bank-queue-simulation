@@ -39,7 +39,7 @@ c = [
        "Clock: minutes after 9:15 (t = 0 is 9:15, t = 435 is 16:30 when the ticket machine stops, t = 465 is 17:00)."),
     code("import heapq, math, random, statistics\n"
          "import matplotlib.pyplot as plt\n"
-         "plt.rcParams.update({'figure.dpi': 110, 'axes.spines.top': False, 'axes.spines.right': False})\n"
+         "plt.rcParams.update({'figure.dpi': 110, 'savefig.transparent': True, 'figure.facecolor': 'none', 'axes.facecolor': 'none', 'axes.spines.top': False, 'axes.spines.right': False})\n"
          "ACC, GREY, DARK = '#4A6380', '#BDBDBD', '#8C8C8C'\n\n" + part("T_STOP", "class Counter")),
     md("## 1. The model\n"
        "| What | Paper value | Distribution |\n|---|---|---|\n"
@@ -113,7 +113,7 @@ c = [
          "ax.bar([i-0.2 for i in range(6)], [PAPER[k] for k in keys], 0.4, color=GREY, label='paper (5 days)')\n"
          "ax.bar([i+0.2 for i in range(6)], [res[k]['wait_Q2'][0] for k in keys], 0.4, color=ACC,\n"
          "       yerr=[res[k]['wait_Q2'][1] for k in keys], capsize=3, label='ours (100 days, 95% CI)')\n"
-         "ax.set_xticks(range(6), keys); ax.set_ylabel('mean wait in Q2 (min)'); ax.legend(); plt.show()"),
+         "ax.set_xticks(range(6), keys); ax.set_xlabel('Bank setup'); ax.set_ylabel('Mean wait in Q2 (min)'); ax.legend(); plt.show()"),
     md("### The queue over the day\n"
        "Types 1 and 2 alone bring 99% of the work two counters can do, so the line grows all day until the ticket machine stops at "
        "16:30. A third counter (IV) keeps it near two people."),
@@ -123,7 +123,7 @@ c = [
          "    ax.plot(t, res[k]['profile'], color=col, lw=2, ls='-' if k in ('Current', 'IV') else '--', label=k)\n"
          "ax.axvline(435, color='k', lw=0.8, ls=':'); ax.axvline(465, color='k', lw=0.8, ls=':')\n"
          "ax.set_xticks(range(0, 601, 60), [f'{9+(15+m)//60}:{(15+m)%60:02d}' for m in range(0, 601, 60)])\n"
-         "ax.set_ylabel('customers waiting in Q2'); ax.legend(); plt.show()"),
+         "ax.set_xlabel('Time of day (h:min)'); ax.set_ylabel('Customers waiting in Q2'); ax.legend(); plt.show()"),
     md("## 6. How many days are enough?\n"
        "The paper ran 5 days. The 95% half-width of the current wait with the first R of our days:"),
     code("days = [simulate(SCENARIOS['Current'], s)['wait_Q2'] for s in range(1, 101)]\n"

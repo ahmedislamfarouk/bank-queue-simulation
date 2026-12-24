@@ -3,7 +3,7 @@
     python3 demo.py                      # current bank vs alternative IV, a typical day (seed 59)
     python3 demo.py --b II --seed 6      # any two of Current, I, II, IIIa, IIIb, IV
     python3 demo.py --save demo.mp4      # record a video instead of opening a window (backup for the talk)
-    python3 demo.py --deck --step 2 --hold 3.5 --save presentation/figs/demo_deck.mp4   # the clip inside the slides
+    python3 demo.py --deck --step 2 --hold 3.5 --bg presentation/figs/marble.png --save presentation/figs/demo_deck.mp4   # the clip inside the slides
 
 Each frame is one simulated minute. Boxes are tellers (blue = serving, grey = broken down), dots are people waiting.
 The numbers come from bank_sim.simulate, the same engine as the report; the last frame adds the 100-day results.
@@ -35,9 +35,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def deck_style():
     """The look of the slides: wide, larger Calibri-like text, ink for our bank, red only for what is pointed at."""
     global ACC, MARK, MARK_FILL, FS, TITLE_Y, STATS_Y, NOTE_Y
-    ACC, MARK, MARK_FILL, FS = "#2B2B2B", "#C92025", "white", 1.2
+    ACC, MARK, MARK_FILL, FS = "#2B2B2B", "#C92025", "#F4F4F4", 1.2
     TITLE_Y, STATS_Y, NOTE_Y = 10.5, 0.2, 2.9
     STYLE["busy"] = (ACC, "white", "-", "serving")
+    STYLE["idle"] = ("none", INK, "-", "free")
+    STYLE["closed"] = ("none", "#767676", "--", "closed")
     STYLE["down"] = (MARK, "white", "-", "broken")
     plt.rcParams["font.family"] = "Carlito"
 
@@ -200,6 +202,7 @@ def main():
     p.add_argument("--save", help="write an .mp4 or .gif instead of opening a window")
     p.add_argument("--hold", type=float, default=6.0, help="seconds each explanation stays on screen")
     p.add_argument("--deck", action="store_true", help="wide and in the colours of the slides")
+    p.add_argument("--bg", help="a picture behind everything, so the clip blends into the slide")
     p.add_argument("--plain", action="store_true", help="no slow motion and no explanations")
     args = p.parse_args()
     if args.save:
@@ -209,8 +212,12 @@ def main():
     if args.deck:
         deck_style()
     fig = plt.figure(figsize=(16, 6.4) if args.deck else (16, 9), facecolor="white")
+    if args.bg:
+        back = fig.add_axes([0, 0, 1, 1], zorder=-10)
+        back.imshow(plt.imread(args.bg), aspect="auto")
+        back.axis("off")
     gs = fig.add_gridspec(2, 2, height_ratios=[1.9 if args.deck else 1.25, 1], hspace=0.3 if args.deck else 0.18, wspace=0.06,
-                          left=0.05, right=0.98, top=0.86 if args.deck else 0.9, bottom=0.13 if args.deck else 0.08)
+                          left=0.05, right=0.98, top=0.86 if args.deck else 0.9, bottom=0.2 if args.deck else 0.11)
     banks = [Bank(fig.add_subplot(gs[0, 0]), args.a, args.seed), Bank(fig.add_subplot(gs[0, 1]), args.b, args.seed)]
     ttl = fig.text(0.05, 0.955, "", fontsize=FS * 26, weight="bold", color=INK, va="center")
     fig.text(0.98, 0.955, f"same {banks[0].day['customers']} customers in both banks", fontsize=FS * 15, color=NOTE,
@@ -224,10 +231,13 @@ def main():
     ticks = list(range(0, int(t_end) + 1, 60))
     ax.set_xticks(ticks, [clock(t) for t in ticks], fontsize=FS * 12)
     ax.tick_params(axis="y", labelsize=12)
-    ax.set_ylabel("people in line", fontsize=FS * 14, color=INK)
+    ax.set_ylabel("Customers waiting", fontsize=FS * 14, color=INK)
+    ax.set_xlabel("Time of day (h:min)", fontsize=FS * 14, color=INK, labelpad=2)
+    ax.set_facecolor("none")
     ax.grid(color=SOFT, lw=0.8)
-    for s in ax.spines.values():
-        s.set_color(MID)
+    for side, s in ax.spines.items():
+        s.set_color(INK)
+        s.set_visible(side in ("left", "bottom"))
     ax.axvline(B.T_STOP, color=DARK, lw=1, ls=":")
     ax.text(B.T_STOP + 3, ymax * 1.08, "no new tickets after 16:30", va="center" if args.deck else "baseline", fontsize=FS * 12, color=NOTE)
     lines = [ax.plot([], [], color=c, lw=2.6, label=lab)[0]
