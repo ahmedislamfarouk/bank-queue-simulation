@@ -34,7 +34,8 @@ const less = (x, y) => x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]);
 
 // cfg: {counters: [{name, mean, close (minutes after 9:15, or null = until the bank is empty), fails}],
 //       table: closing minute or null, scale: arrival multiplier, mtbf, repair}
-function simulate(cfg, seed, trace) {
+// log: filled with every customer when called, as in Python: [ticket time, type, called, server (-1 = table), leaves]
+function simulate(cfg, seed, trace, log) {
   const ra = makeRng(seed * 7919 + 1), rs = makeRng(seed * 104729 + 17);
   const scale = cfg.scale ?? 1, mtbf = cfg.mtbf ?? 180, repair = cfg.repair ?? 12;
   const C = cfg.counters.map(c => ({ ...c, busy: false, down: false, failPending: false, busyTime: 0, downTime: 0,
@@ -45,8 +46,8 @@ function simulate(cfg, seed, trace) {
   const ev = new Heap(); let seq = 0, now = 0, n = 0, qArea = 0, lastT = 0;
   const push = (t, kind, data) => ev.push([t, ++seq, kind, data]);
   const gap = typ => typ === 2 ? unif(ra, 29, 39) / scale : expo(ra, (typ === 1 ? 3.89 : 29.62) / scale);
-  const isOpen = c => c.close == null || now < c.close;
-  const canServe = c => !c.busy && !c.down && isOpen(c);
+  const isOpen = c => now < (c.close ?? 5000);      // 5000: without it breakdowns would repeat for ever
+  const canServe = c => !c.busy && !c.down && (c.close == null || isOpen(c));
   const q2len = () => q2.length + q2p.length;
 
   for (const typ of [1, 2, 3]) push(gap(typ), "arr", typ);
@@ -57,11 +58,12 @@ function simulate(cfg, seed, trace) {
     if (!canServe(c)) return;
     if (c.failPending) { c.failPending = false; c.down = true; c.downTime += repair; push(now + repair, "repair", i); return; }
     if (!(q2.length || q2p.length)) return;
-    const [tk] = (q2p.length ? q2p : q2).shift();
+    const [tk, typ] = (q2p.length ? q2p : q2).shift();
     w2.push(now - tk);
     const s = expo(rs, c.mean);
     c.busy = true; c.busyTime += s; c.served++;
     push(now + s, "dep", i);
+    if (log) log.push([tk, typ, now, i, now + s]);
   }
   function startTable() {
     if (table.busy || !q3.length || tableClose == null || now >= tableClose) return;
@@ -70,6 +72,7 @@ function simulate(cfg, seed, trace) {
     const s = unif(rs, 9.5, 10.5);
     table.busy = true; table.served++;
     push(now + s, "tdep");
+    if (log) log.push([tk, 3, now, -1, now + s]);
   }
   function dispatch() {
     const free = C.map((c, i) => i).filter(i => canServe(C[i]));

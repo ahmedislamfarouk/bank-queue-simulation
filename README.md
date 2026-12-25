@@ -4,7 +4,7 @@ A Python rebuild of the bank simulation in N. Madadi et al., *Modeling and Simul
 IEEE CIMSim 2013 ([doi 10.1109/CIMSim.2013.41](https://doi.org/10.1109/CIMSim.2013.41)).
 Mini-project for Performance Evaluation, Alamein International University. Team: Ahmed, Abdallah, Farah, Moaaz.
 
-**[Open the live page](https://ahmedislamfarouk.github.io/bank-queue-simulation/)**: scroll through one simulated day in 3D, then run your
+**[Open the live page](https://ahmedislamfarouk.github.io/bank-queue-simulation/)**: scroll (or press →) through one simulated day in 3D, change the bank and watch the line react, then run your
 own bank in the simulator at the end. Nothing to install.
 
 [![The 3D story: the same minute in today's bank and with a third counter](docs/story.png)](https://ahmedislamfarouk.github.io/bank-queue-simulation/)

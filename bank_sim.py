@@ -37,7 +37,7 @@ class Counter:
         self.last_end = 0.0
 
     def is_open(self, now):
-        return self.close is None or now < self.close
+        return now < (5000 if self.close is None else self.close)     # 5000: without it breakdowns would repeat for ever
 
 
 # ---- the scenarios: the current bank and the paper's four alternatives ---------------------------------------------

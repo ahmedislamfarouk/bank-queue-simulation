@@ -23,8 +23,11 @@ h2 { font-size: clamp(1.7rem, 2.5vw, 3rem); }
 nav { position: absolute; top: 0; right: 0; display: flex; gap: 1.6em; padding: 20px var(--pad); font-size: 17px; z-index: 3; }
 nav a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .25em; }
 nav a:hover { text-decoration-color: currentColor; }
+button { font: inherit; color: var(--ink); background: none; border: 1px solid var(--grey); border-radius: 4px; padding: .3em .9em; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+nav button { margin-top: -.35em; font-size: 17px; }
 nav .go { font-weight: 600; }
-a:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
 
 #labels span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: clamp(15px, 1.1vw, 20px); line-height: 1.15; opacity: 0; will-change: transform; }
 #labels .strong { font-weight: 650; }
@@ -38,7 +41,24 @@ a:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
 #hud td:first-child { text-align: left; }
 .key { display: inline-block; width: 1.1em; height: .22em; margin-right: .5em; vertical-align: .22em; background: var(--grey); }
 .key.b { background: var(--blue); }
-#plot { width: 100%; max-height: 25vh; display: block; font-size: 14.5px; fill: var(--ink); }
+
+/* the model fades into the page before it reaches the text; labels keep a halo of the page colour */
+@media (min-aspect-ratio: 9/10) { #world { -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 42%); mask-image: linear-gradient(90deg, transparent 30%, #000 42%); } #world.whole { -webkit-mask-image: none; mask-image: none; } }
+#labels span { text-shadow: 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 8px var(--paper); }
+
+/* the last step: the visitor's own bank */
+.lab { pointer-events: auto; }
+.controls { display: grid; grid-template-columns: auto 1fr 3em; gap: .5em .9em; align-items: center; font-size: .92em; }
+.controls output { text-align: right; font-variant-numeric: tabular-nums; }
+.controls input { width: 100%; min-width: 0; accent-color: var(--blue); }
+.checks { display: flex; flex-wrap: wrap; gap: .2em 1.4em; margin: .7em 0; font-size: .92em; }
+.checks input { accent-color: var(--blue); width: 1.05em; height: 1.05em; vertical-align: -.12em; }
+.buttons { display: flex; gap: .6em; font-size: .92em; }
+.copy .result { margin: .8em 0 0; font-size: .92em; }
+.result b { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+#hud.own { bottom: 24px; } #hud.own .clock { display: none; }      /* the Clock slider shows the time */
+@media (max-height: 620px) { .copy.lab .by { display: none; } .copy.lab { top: 40px; } }
 
 #ramp { position: absolute; left: var(--pad); bottom: 26px; display: grid; grid-template-columns: auto 170px auto; gap: 2px 10px; align-items: center; font-size: 16px; opacity: 0; transition: opacity .3s; }
 #ramp i { height: 10px; background: linear-gradient(90deg, #8C8C8C, #C92025); }
@@ -52,7 +72,8 @@ a:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
   h1 { font-size: 2.6rem; } h2 { font-size: 1.75rem; }
   nav { left: 0; justify-content: space-between; gap: 1em; font-size: 15px; padding: 16px var(--pad); }
   #hud { top: auto; bottom: 14px; width: auto; right: var(--pad); }
-  #hud .clock { font-size: 1.7rem; } #hud table { margin: .2em 0 0; } #plot { max-height: 21vh; }
-  #ramp, #labels .wide { display: none; }
-  #labels span { font-size: 13px; }
+  #hud .clock { font-size: 1.7rem; } #hud table { margin: .2em 0 0; }   #ramp, #labels .wide { display: none; }
+  #labels span { font-size: 12px; }
+  nav button { font-size: 15px; } nav a:not(.go) { display: none; }
+  .controls, .checks, .buttons, .copy .result { font-size: 15px; } .controls { gap: .25em .7em; } .checks { margin: .4em 0; }
 }

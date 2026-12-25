@@ -222,7 +222,8 @@ ran every alternative for 100 simulated days. The results are analysed with the 
 <li>Slides 34–46 are backup, with all the code: show them only if asked.</li></ul>
 <h2>The live page, on slide 15 (about two minutes)</h2><ul>
 <li>Before the talk: open <b>ahmedislamfarouk.github.io/bank-queue-simulation</b>, scroll once to the end so the app loads, and scroll back up.</li>
-<li>Scroll slowly. The bank fills through the day, then the same minute with a third counter, then the 100 days and the test. The simulator is at the end.</li>
+<li>Press the <b>→</b> key (or the clicker) once per step: tickets, the table, the line, the breakdown, 12:15, the growing line, the third counter, why it helps, closing time, the 100 days, the test. ← goes back.</li>
+<li>Stop at <b>Now change the bank</b>. Set Counters to 2 and Clock to about 16:00 and the line fills the hall. Set Counters back to 3 and it is almost gone. The simulator with every input is one step further.</li>
 <li>No internet in the room? Run <b>streamlit run app.py</b> in the project folder. It is the same simulator, without the 3D story.</li>
 <li>Watch one day: press <b>Play the day</b>. The line grows on the left and stays short on the right. Any click stops the clock.</li>
 <li>Run many days: press <b>Run 100 days</b>. Read the mean wait and the decision of the test.</li>

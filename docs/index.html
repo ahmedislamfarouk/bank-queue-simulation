@@ -16,6 +16,7 @@
     <canvas id="world" aria-hidden="true"></canvas>
     <div id="labels" aria-hidden="true"></div>
     <nav>
+      <button id="play" type="button">Play the story</button>
       <a href="Findings_Summary.pdf">Findings (2 pages)</a>
       <a href="https://github.com/ahmedislamfarouk/bank-queue-simulation">Project files</a>
       <a class="go" href="#app">Go to the simulator</a>
@@ -23,53 +24,90 @@
     <div id="hud" aria-hidden="true">
       <div class="clock" id="clock">09:15</div>
       <table>
-        <thead><tr><th></th><th>Waiting now</th><th>Mean wait so far</th></tr></thead>
+        <thead><tr><th></th><th>Waiting</th><th>Called</th><th>Mean wait</th></tr></thead>
         <tbody>
-          <tr><td><i class="key a"></i>Today's bank</td><td id="q0"></td><td id="w0"></td></tr>
-          <tr id="row1"><td><i class="key b"></i>Third counter</td><td id="q1"></td><td id="w1"></td></tr>
+          <tr><td><i class="key a"></i>Today's bank</td><td id="q0"></td><td id="n0"></td><td id="w0"></td></tr>
+          <tr id="row1"><td><i class="key b"></i><span id="name1">Third counter</span></td><td id="q1"></td><td id="n1"></td><td id="w1"></td></tr>
         </tbody>
       </table>
-      <svg id="plot" viewBox="0 0 440 200"></svg>
     </div>
-    <div id="ramp" aria-hidden="true"><span>0</span><i></i><span>60 min</span><b>Time this customer has waited</b></div>
+    <div id="ramp" aria-hidden="true"><span>0</span><i></i><span>60 min</span><b>How long a customer has waited</b></div>
   </div>
 
   <div class="chapters">
-    <section style="--h:100"><div class="copy first">
+    <section data-step="intro" style="--h:130"><div class="copy">
       <h1>Forty minutes in&nbsp;line</h1>
-      <p>One day in a bank branch, simulated customer by customer. Scroll to run it.</p>
+      <p>One day in a bank branch, simulated customer by customer. Scroll, or press Play. The → key plays one step at a time.</p>
       <p class="by">Ahmed Islam, Abdallah, Farah, Moaaz<br>Performance Evaluation, Alamein International University<br>
         After Madadi et al., <cite>Modeling and Simulation of a Bank Queuing System</cite>, 2013</p>
     </div></section>
-    <section style="--h:150"><div class="copy">
+    <section data-step="ticket" style="--h:190"><div class="copy">
+      <h2>Customers take a ticket</h2>
+      <p>The bank opens at 9:15. On average a deposit or transfer comes in every 3.9 minutes, a question every 30 and a prime customer every 34. The first hour is quiet.</p>
+    </div></section>
+    <section data-step="table" style="--h:190"><div class="copy">
+      <h2>Questions go to the table</h2>
+      <p>Until 12:15 a separate table answers questions, about 10 minutes each. These customers do not stand in the line for the counters.</p>
+    </div></section>
+    <section data-step="line" style="--h:190"><div class="copy">
       <h2>One line, two counters</h2>
-      <p>Take a ticket, wait, go to the first free counter. Questions go to the information table until 12:15.</p>
+      <p>A free counter calls the next ticket. Prime customers go first. One customer takes about 7 minutes. The board over each counter shows its state and counts the customers it has called.</p>
     </div></section>
-    <section style="--h:260"><div class="copy">
-      <h2>The line grows all&nbsp;day</h2>
-      <p>Customers bring as much work as two counters can do, so the line never clears.</p>
+    <section data-step="broken" style="--h:190"><div class="copy">
+      <h2>Counter 2 breaks down</h2>
+      <p>This happens about every three hours, and a repair takes 12 minutes. Counter 3 serves alone, and everybody in line waits longer.</p>
     </div></section>
-    <section style="--h:170"><div class="copy">
+    <section data-step="noon" style="--h:190"><div class="copy">
+      <h2>12:15, the table closes</h2>
+      <p>Now the questions join the line too. About 19 customers an hour want a counter. Two counters can serve about 17.</p>
+    </div></section>
+    <section data-step="grow" style="--h:340"><div class="copy">
+      <h2>So the line keeps growing</h2>
+      <p>Each bar in front of the bank is the line at that minute, and its colour is how long those people have waited. At 15:58 there are 32 of them.</p>
+    </div></section>
+    <section data-step="third" style="--h:210"><div class="copy">
       <h2>The same minute with a third&nbsp;counter</h2>
-      <p>Same customers, 15:58. In today's bank 32 people wait. With a third counter and no table, 6 do.</p>
+      <p>Same customers, same 15:58, but one more counter and no table. 6 people wait instead of 32. The black line on the second graph is today's bank.</p>
     </div></section>
-    <section style="--h:160"><div class="copy">
+    <section data-step="why" style="--h:200"><div class="copy">
+      <h2>Why one counter changes so&nbsp;much</h2>
+      <p>Three counters can serve 26 customers an hour, and 19 arrive. After every rush there is time to catch up, so one line is gone before the next one builds.</p>
+    </div></section>
+    <section data-step="close" style="--h:240"><div class="copy">
       <h2>Closing time</h2>
-      <p>Tickets stop at 16:30. Today's bank empties at 18:25, the other at 16:39.</p>
+      <p>Tickets stop at 16:30, but everyone inside is still served. Today's bank empties at 18:25, the other at 16:39.</p>
     </div></section>
-    <section style="--h:210"><div class="copy">
+    <section data-step="days" style="--h:280"><div class="copy">
       <h2>One day could be luck, so we ran&nbsp;100</h2>
-      <p>Every block is one day, placed by its mean wait.</p>
+      <p>Every block is one day and lands on its mean wait. On each day both banks get the same customers.</p>
     </div></section>
-    <section style="--h:250"><div class="copy">
+    <section data-step="read" style="--h:190"><div class="copy">
+      <h2>How to read the blocks</h2>
+      <p>Further right is a longer wait, higher is more days. With the third counter, 90 of 100 days stay under 10 minutes. In today's bank only 5 do.</p>
+    </div></section>
+    <section data-step="test" style="--h:200"><div class="copy">
       <h2>40.6 minutes become 5.2</h2>
-      <p>Paired t-test on the 100 days: t = 14.92, p &lt; 0.001. We reject the hypothesis that both banks have the same mean wait.</p>
+      <p>Compared day by day, the third counter saves 35.5 ± 4.7 minutes per customer. The paired t-test gives t = 14.92, p &lt; 0.001, so it is not luck.</p>
+    </div></section>
+    <section data-step="lab" style="--h:330"><div class="copy lab">
+      <h2>Now change the&nbsp;bank</h2>
+      <div class="controls">
+        <label for="cN">Counters</label><input id="cN" type="range" min="1" max="4" step="1" value="3"><output id="oN"></output>
+        <label for="cM">Minutes per customer</label><input id="cM" type="range" min="4" max="12" step="0.1" value="6.9"><output id="oM"></output>
+        <label for="cS">Customers</label><input id="cS" type="range" min="-30" max="50" step="5" value="0"><output id="oS"></output>
+        <label for="cT">Clock</label><input id="cT" type="range" min="0" max="600" step="1" value="0"><output id="oT"></output>
+      </div>
+      <div class="checks"><label><input id="cB" type="checkbox" checked> Counter 2 breaks down</label><label><input id="cI" type="checkbox"> Information table</label></div>
+      <div class="buttons"><button id="run">Pause</button><button id="other">Another day</button></div>
+      <p class="result" id="result" aria-live="polite"></p>
+      <p class="by">This page draws its own random customers, so its averages differ a little from the report.</p>
     </div></section>
   </div>
 </div>
 
 <section id="app" aria-label="The simulator"><iframe title="Bank Queue Simulator" data-src="app/"></iframe></section>
 </main>
+<script src="sim.js"></script>
 <script type="module" src="story/story.js"></script>
 </body>
 </html>
