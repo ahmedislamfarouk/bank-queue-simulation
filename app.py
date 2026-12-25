@@ -6,6 +6,7 @@ Every number comes from bank_sim.simulate, the same engine as the report and the
 """
 import base64
 import bisect
+import functools
 import json
 import math
 import statistics
@@ -15,11 +16,11 @@ from pathlib import Path
 import altair as alt
 import pandas as pd
 import streamlit as st
-from scipy import stats as S
 
 import bank_sim as B
 
-RED, GREY, INK, NOTE, GRID = "#C92025", "#7A7A7A", "#222222", "#5E5E5E", "#E6E6E6"
+# blue = your bank, grey = today's bank, red = trouble (a long wait, a broken counter); the 3D story and the report use the same
+BLUE, RED, GREY, INK, NOTE, GRID = "#4A6380", "#C92025", "#8C8C8C", "#222222", "#5E5E5E", "#E1E3E5"
 PAPER = json.loads((Path(__file__).parent / "results.json").read_text())["paper"]
 LABEL = {"Current": "Today's bank", "I": "I  Training", "II": "II  Third counter", "IIIa": "III.a  Third counter, no table",
          "IIIb": "III.b  Third counter to 13:00, no table", "IV": "IV  Third counter, no table, all to 17:00"}
@@ -29,10 +30,15 @@ DEFAULTS = dict(scale=0, mtbf=180, repair=12)
 VIEWS = ["Watch one day", "Run many days", "Compare the setups"]
 
 st.set_page_config(page_title="Bank Queue Simulator", layout="wide")
-st.markdown("<style>.block-container{padding:1rem 2.5rem;max-width:1800px} header{display:none!important}"
-            "h1{font-size:1.9rem!important;padding:0 0 .6rem!important} h3{padding:0 0 .7rem!important}"
-            "[data-testid=stVerticalBlock]{gap:.7rem}</style>",
-            unsafe_allow_html=True)
+st.markdown(f"""<style>
+.block-container {{padding: 1rem 2.6rem 2rem; max-width: 1760px}}  header {{display: none !important}}
+h1 {{font-size: 2.3rem !important; font-weight: 600 !important; letter-spacing: -.015em; padding: 0 !important}}
+h2 {{font-size: 1.5rem !important; font-weight: 600 !important; padding: 0 0 .7rem !important}}
+h3 {{font-size: 1.35rem !important; font-weight: 600 !important; padding: .3rem 0 .4rem !important}}
+h4 {{font: 600 1.05rem "Source Sans", "Source Sans Pro", sans-serif !important; padding: .6rem 0 .35rem !important; border-top: 1px solid {GRID}}}
+[data-testid=stVerticalBlock] {{gap: .65rem}}
+[data-testid=stMetricValue] {{font-size: 1.7rem; font-variant-numeric: tabular-nums}}
+</style>""", unsafe_allow_html=True)
 ss = st.session_state
 
 
@@ -67,25 +73,27 @@ for k in [k for k in ss if k[:-1] in ("name", "mean", "until", "fails")] + [k fo
 
 def inputs():
     """Draw the input panel; returns (scenario, options of simulate)."""
-    st.subheader("Input")
-    st.selectbox("Start from", list(LABEL), key="preset", format_func=LABEL.get, on_change=load_preset)
-    st.number_input("Counters", 1, MAX_COUNTERS, key="n", on_change=new_counters)
-    head = st.columns([1.35, 1.4, 1.7, 0.75])
-    for c, t in zip(head, ("", "Minutes each", "Works until", "Fails")):
+    st.header("Input")
+    st.selectbox("Start from one of the paper's setups", list(LABEL), key="preset", format_func=LABEL.get, on_change=load_preset)
+    st.markdown("#### Counters")
+    st.number_input("How many", 1, MAX_COUNTERS, key="n", on_change=new_counters)
+    head = st.columns([1.15, 1.15, 1.75, 0.95])
+    for c, t in zip(head, ("", "Minutes", "Works until", "Breaks")):
         c.caption(t)
     counters = []
     for i in range(ss.n):
-        c = st.columns([1.35, 1.4, 1.7, 0.75], vertical_alignment="center")
+        c = st.columns([1.15, 1.15, 1.75, 0.95], vertical_alignment="center")
         c[0].write(ss[f"name{i}"])
         mean = c[1].number_input("Minutes per customer", 1.0, 20.0, step=0.1, key=f"mean{i}", label_visibility="collapsed")
         until = c[2].selectbox("Works until", list(UNTIL), key=f"until{i}", label_visibility="collapsed")
         fails = c[3].checkbox("Breaks down", key=f"fails{i}", label_visibility="collapsed")
         counters.append((ss[f"name{i}"], mean, UNTIL[until], fails))
-    st.checkbox("Information table, 9:15 to 12:15", key="table")
-    scale = st.slider("More or fewer customers than today", -30, 50, DEFAULTS["scale"], 5, format="%d%%")
+    st.checkbox("Information table, open 9:15 to 12:15", key="table")
+    st.markdown("#### Customers and breakdowns")
+    scale = st.slider("Customers, compared with today", -30, 50, DEFAULTS["scale"], 5, format="%d%%")
     a, b = st.columns(2)
     mtbf = a.slider("Breaks every (min)", 60, 600, DEFAULTS["mtbf"], 10)
-    repair = b.slider("Repair takes (min)", 0, 40, DEFAULTS["repair"])
+    repair = b.slider("Repair time (min)", 0, 40, DEFAULTS["repair"])
 
     name = "Your bank"
     if all(c[2] is not None for c in counters):
@@ -113,14 +121,33 @@ def one_day(sc, seed, opts):
 
 @st.cache_data(show_spinner=False, max_entries=200)
 def traced_day(sc, seed, opts):
-    trace = []
-    return B.simulate(sc, seed, trace=trace, **opts), trace
+    trace, log = [], []
+    day = B.simulate(sc, seed, trace=trace, log=log, **opts)
+    return {**day, "log": sorted(log, key=lambda p: (p[1] != 2, p[0]))}, trace        # prime customers stand first, as they are served
+
+
+def t_tail(t, df):
+    """P(|T| > t) for Student's t, by Simpson's rule on the angle form of its density. SciPy would double the web app's download."""
+    a, n = math.atan(t / math.sqrt(df)), 400
+    f = [math.cos(a * i / n) ** (df - 1) for i in range(n + 1)]
+    area = a / n / 3 * (f[0] + f[-1] + 4 * sum(f[1:-1:2]) + 2 * sum(f[2:-1:2]))
+    return max(0.0, 1 - 2 * area * math.exp(math.lgamma((df + 1) / 2) - math.lgamma(df / 2)) / math.sqrt(math.pi))
+
+
+@functools.lru_cache(None)
+def t_crit(df):
+    """The two-sided 5% critical value, by bisection."""
+    lo, hi = 1.9, 13.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if t_tail(mid, df) > 0.05 else (lo, mid)
+    return lo
 
 
 def ci(xs):
     """Mean and 95% half-width with Student's t."""
     n = len(xs)
-    return statistics.fmean(xs), S.t.ppf(0.975, n - 1) * statistics.stdev(xs) / math.sqrt(n)
+    return statistics.fmean(xs), t_crit(n - 1) * statistics.stdev(xs) / math.sqrt(n)
 
 
 def clock(t):
@@ -130,7 +157,13 @@ def clock(t):
 
 # ---- view 1: watch one day --------------------------------------------------------------------------------------------
 BOX = {"busy": (INK, "#fff", "serving"), "idle": ("#fff", INK, "free"), "down": (RED, "#fff", "broken"),
-       "closed": ("#EDEDED", "#767676", "closed")}
+       "closed": ("#F0F1F2", "#6B6B6B", "closed")}
+
+
+def warm(wait):
+    """The colour of a waiting customer: grey on arrival, red after an hour."""
+    u = min(1, wait / 60)
+    return "rgb({},{},{})".format(*(round(a + (b - a) * u) for a, b in ((140, 201), (140, 32), (140, 37))))
 
 
 def bank_html(title, sc, day, trace, times, t):
@@ -150,17 +183,18 @@ def bank_html(title, sc, day, trace, times, t):
     for name, s in zip(tellers + ["Table"], list(states) + ([tstate] if tstate else [])):
         bg, fg, word = BOX[s]
         boxes += (f"<div style='flex:1;max-width:150px;text-align:center'><div style='color:{NOTE};font-size:15px'>{name}"
-                  f"</div><div style='border:1.5px solid {INK};border-radius:6px;padding:9px 0;background:{bg};color:{fg};"
+                  f"</div><div style='border:1.5px solid {INK};border-radius:3px;padding:9px 0;background:{bg};color:{fg};"
                   f"font-weight:700;font-size:17px'>{word}</div></div>")
-    dots = f"<span style='width:15px;height:15px;border-radius:50%;background:{NOTE}'></span>" * min(line, 120)
+    at_t = [t - p[0] for p in day["log"] if p[0] <= t < p[2] and not (sc["table"] and p[1] == 3 and p[0] < sc["table"] and t < sc["table"])]
+    dots = "".join(f"<span style='width:15px;height:15px;border-radius:50%;background:{warm(w)}'></span>" for w in at_t[:min(line, 120)])
     more = f"<b>+{line - 120}</b>" if line > 120 else ""
     note = f", {at_table} at the table" if at_table else ""
-    num = lambda v, w: (f"<div><div style='font-size:28px;font-weight:700;font-variant-numeric:tabular-nums'>{v}</div>"
+    num = lambda v, w: (f"<div><div style='font-size:28px;font-weight:600;font-variant-numeric:tabular-nums'>{v}</div>"
                         f"<div style='color:{NOTE};font-size:15px'>{w}</div></div>")
-    return (f"<div style='flex:1;min-width:330px'><div style='font-size:21px;font-weight:700;margin-bottom:4px'>{title}</div>"
+    return (f"<div style='flex:1;min-width:330px'><div style='font-size:20px;font-weight:600;margin-bottom:4px'>{title}</div>"
             f"<div style='display:flex;gap:10px'>{boxes}</div>"
             f"<div style='color:{NOTE};font-size:15px;margin:10px 0 6px'>Waiting for a teller{note}</div>"
-            f"<div style='display:flex;flex-wrap:wrap;gap:6px;height:64px;align-content:flex-start;overflow:hidden'>"
+            f"<div style='display:flex;flex-wrap:wrap;gap:6px;min-height:42px;align-content:flex-start;overflow:hidden'>"
             f"{dots}{more}</div><div style='display:flex;gap:34px;margin-top:8px'>{num(line, 'waiting now')}"
             f"{num(served, 'served')}{num(f'{mean:.1f}', 'mean wait so far, min')}</div></div>")
 
@@ -191,7 +225,7 @@ def line_svg(runs, t, end):
         g += f"<polyline points='{' '.join(pts)} {X(t):.1f},{Y(q):.1f}' fill='none' stroke='{color}' stroke-width='2.2'/>"
     key = "".join(f"<span style='margin-right:22px'><i style='display:inline-block;width:22px;height:4px;background:{r[0]};"
                   f"vertical-align:middle;margin-right:7px'></i>{r[1]}</span>" for r in runs)
-    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' font-family='sans-serif' font-size='14' "
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {W} {H}' font-family='Source Sans, Helvetica, Arial, sans-serif' font-size='14.5' "
            f"fill='{NOTE}'>{g}</svg>")                # as a picture: st.html drops inline svg
     return (f"<div style='margin-top:8px;font-size:15px'>{key}</div>"
             f"<img style='width:100%' src='data:image/svg+xml;base64,{base64.b64encode(svg.encode()).decode()}'>")
@@ -206,7 +240,7 @@ def watch(sc, opts):
     runs = []
     if not same_bank(sc, today):
         runs.append((GREY, "Today's bank", today))
-    runs.append((RED, "Your bank", sc))
+    runs.append((BLUE, "Your bank", sc))
     runs = [(col, name, s, *traced_day(s, seed, opts)) for col, name, s in runs]
     runs = [(*r, [s[0] for s in r[4]]) for r in runs]
     end = math.ceil(max(r[3]["end"] for r in runs))
@@ -217,8 +251,10 @@ def watch(sc, opts):
     stage = st.empty()
 
     def draw(t):
-        stage.html(f"<div style='color:{INK};font-family:sans-serif'><div style='font-size:36px;line-height:1.1;font-weight:700;"
-                   f"font-variant-numeric:tabular-nums;margin-bottom:6px'>{clock(t)}</div>"
+        stage.html(f"<div style='color:{INK};font-family:Source Sans,Source Sans Pro,sans-serif'><div style='display:flex;justify-content:space-between;align-items:end;"
+                   f"margin-bottom:8px'><div style='font:600 40px/1 Source Serif,Source Serif Pro,serif;font-variant-numeric:tabular-nums'>{clock(t)}</div>"
+                   f"<div style='color:{NOTE};font-size:15px'>Each dot is a customer who has waited 0 <i style='display:inline-block;width:110px;height:9px;"
+                   f"margin:0 4px;background:linear-gradient(90deg,{GREY},{RED})'></i> 60 min</div></div>"
                    "<div style='display:flex;gap:44px;flex-wrap:wrap'>"
                    + "".join(bank_html(n, s, day, tr, tm, t) for _, n, s, day, tr, tm in runs)
                    + f"</div>{line_svg(runs, t, end)}</div>")
@@ -250,7 +286,7 @@ def axis(**kw):
 
 
 def scale_of(names):
-    return alt.Scale(domain=names, range=[GREY, RED][-len(names):])
+    return alt.Scale(domain=names, range=[GREY, BLUE][-len(names):])
 
 
 def mean_chart(days, R):
@@ -357,7 +393,7 @@ def test_box(diff):
         st.write("The two banks are identical every day, so there is nothing to test.")
         return
     t = m / (statistics.stdev(diff) / math.sqrt(len(diff)))
-    p = 2 * S.t.sf(abs(t), len(diff) - 1)
+    p = t_tail(abs(t), len(diff) - 1)
     c = st.columns(4)
     c[0].metric("Minutes saved per customer", f"{m:.1f} ± {h:.1f}")
     c[1].metric("t", f"{t:.2f}")
@@ -399,7 +435,7 @@ def compare(sc, opts):
     tip = ["Setup"] + [alt.Tooltip(k, format=".1f") for k in ("Mean", "Low", "High")]
     layers = (base.mark_bar(size=22, cornerRadiusEnd=4).encode(
                   x=alt.X("Mean:Q", axis=axis(tickCount=8), title="Mean wait in Q2 (min), with its 95% interval" + ("; diamond = the paper" if as_paper else "")),
-                  color=alt.Color("Kind:N", scale=alt.Scale(domain=["Setup", "Your bank"], range=["#A6A6A6", RED]), legend=None), tooltip=tip)
+                  color=alt.Color("Kind:N", scale=alt.Scale(domain=["Setup", "Your bank"], range=["#B4B8BC", BLUE]), legend=None), tooltip=tip)
               + base.mark_rule(strokeWidth=2, color=INK).encode(x="Low:Q", x2="High:Q"))
     if as_paper:
         layers += alt.Chart(df.dropna(subset=["Paper"])).mark_point(shape="diamond", size=130, filled=True, color="white", stroke=INK,
@@ -416,10 +452,11 @@ def compare(sc, opts):
 
 # ---- the page ---------------------------------------------------------------------------------------------------------
 st.title("Bank Queue Simulator")
-left, right = st.columns([1, 2.3], gap="large")
-with left, st.container(border=True):
+st.markdown("Change the bank on the left, then run it on the right. The model follows Madadi et al. (2013).")
+left, right = st.columns([1, 2.2], gap="large")
+with left:
     scenario, options = inputs()
 with right:
-    st.subheader("Output")
+    st.header("Output")
     view = st.segmented_control("View", VIEWS, key="view", label_visibility="collapsed") or VIEWS[0]
     {VIEWS[0]: watch, VIEWS[1]: many, VIEWS[2]: compare}[view](scenario, options)

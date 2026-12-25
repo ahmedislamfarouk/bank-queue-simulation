@@ -129,7 +129,7 @@ def steps(A, x, y, w, h):
             ("Check", ["129 vs 134", "customers"], ["Erlang-C, SimPy", "and the paper"]),
             ("Runs", ["5 per", "alternative"], ["100 days each", "3000 to confirm"]),
             ("Analysis", ["mean wait", "% busy"], ["graphs, intervals", "and t-tests"]),
-            ("Result", ["choose IV", "third counter"], ["IV confirmed", f"{gain:.0f} min less"])]
+            ("Result", ["choose IV", "third counter"], ["same choice", f"{gain:.0f} min less"])]
     lab, gap, bh = 2.7, 0.42, 2.5
     bw = (w - lab - gap * 5) / 6
     y1, y2 = y + 1.3, y + 1.3 + bh + 1.0
@@ -429,25 +429,28 @@ def cost(A, x, y, w, h):
                  "left", "center", True, color=ACC, ls=1.15), "fade", 2.9, 0.4)
 
 
+def meets(curve, wait):
+    """The new teller's mean service time at which our wait reaches the paper's, read off the curve."""
+    xs = [float(k) for k in curve]
+    ys = [v[0] for v in curve.values()]
+    return next(x0 + (x1 - x0) * (wait - y0) / (y1 - y0) for x0, x1, y0, y1 in zip(xs, xs[1:], ys, ys[1:]) if y0 <= wait <= y1)
+
+
 def speed(A, x, y, w, h):
-    """Alternative II: how busy a slower new teller would be, against the paper's 59.78% (its Table IV)."""
-    bz, wt = R["new_counter_busy"], R["new_counter_speed"]
-    xs = [float(k) for k in bz]
-    ys = [v[0] for v in bz.values()]
-    pb = R["paper"]["II"]["busy"]["Counter 1"]
-    ax = Ax(A, (x, y, w, h), (5.8, 13.1), (50, 95), [(v, f"{v:g}") for v in xs], [(v, f"{v}") for v in range(50, 95, 10)],
-            xlabel="Mean service time of the new teller (min)", ylabel="New teller busy (% of the shift)")
-    A.fx(ax.seg([(5.8, pb), (13.1, pb)], C["NOTE"], 1.6, "--"), "fade", 0.1, 0.3)
-    A.fx(ax.text(13.0, pb - 0.8, f"paper  {pb:.0f}% busy, wait {R['paper']['II']['wait']} min", 18, "right", "top", True,
-                 color=C["NOTE"]), "fade", 0.1, 0.3)
-    A.fx(ax.line(xs, ys, ACC, 2.6), "wipe-r", 0.4, 1.0)
-    for i, (k, xv, yv) in enumerate(zip(bz, xs, ys)):
-        t = 0.4 + 0.3 * i
-        A.fx(ax.mark(xv, yv, ACC, "o", 10, face=ACC), "zoom", t, 0.3)
-        A.fx(ax.text(xv + (0 if i == 0 else 0.1), yv - 1.3 if i == 0 else yv + 1.3, f"{yv:.0f}% busy\nwait {wt[k][0]:.1f} min", 17,
-                     "center" if i == 0 else "right",
-                     "top" if i == 0 else "bottom", True, color=ACC, ls=1.1),
-             "fade", t + 0.2, 0.3)
+    """The mean wait with a slower new teller, and where it meets the paper's waits."""
+    ax = Ax(A, (x, y, w, h), (6.4, 13.4), (0, 30), [(v, f"{v}") for v in range(7, 14)], [(v, f"{v}") for v in range(0, 31, 5)],
+            xlabel="Mean service time of the new teller (min)", ylabel=WAIT)
+    for n, (key, name, col) in enumerate((("IIIb", "III.b", DARK), ("IV", "III.a and IV", ACC), ("II", "II", ACC))):
+        c = R["slow_teller"][key]
+        xs, ys = [float(k) for k in c], [v[0] for v in c.values()]
+        A.fx(ax.line(xs, ys, col, 2.6, "--" if key == "II" else "-"), "wipe-r", 0.2 + 0.3 * n, 0.8)
+        A.fx(ax.text(7.6 if key == "IV" else 6.95, {"IIIb": ys[0] + 1.0, "IV": 7.6, "II": ys[0] - 0.8}[key], name, 19, "left", "top" if key == "II" else "bottom", True, color=col), "fade", 0.2 + 0.3 * n, 0.3)
+    for key, lab, dy in (("II", "II", -1.0), ("IIIa", "III.a", 0.5), ("IV", "IV", 1.2)):
+        v = R["paper"][key]["wait"]
+        xv = meets(R["slow_teller"]["II" if key == "II" else "IV"], v)
+        A.fx(ax.mark(xv, v, DARK, "D", 12, face=DARK), "zoom", 1.4, 0.3)
+        A.fx(ax.text(xv - (0.15 if key == "IIIa" else 0), v + dy, f"{lab}  {v:.1f}", 18, "right" if key == "IIIa" else "center", "top" if dy < 0 else "bottom", True, color=C["NOTE"]), "fade", 1.5, 0.3)
+    A.fx(ax.text(6.95, 28.4, "◆  the paper's waits    III.b in the paper  32.1, above this chart", 18, "left", "center", color=C["NOTE"]), "fade", 1.5, 0.3)
 
 
 def little(A, x, y, w, h):

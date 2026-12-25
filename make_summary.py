@@ -61,7 +61,7 @@ Setup & Wait, min & Paper, min & Over 15 min & Staff h/day\\\midrule
 
 \section{{What we found}}
 \begin{{itemize}}
-\item \textbf{{Two counters are full.}} They work at {100 * R['formula'][0]['rho']:.0f}\% of capacity, so the line grows until tickets stop at 16:30.
+\item \textbf{{Two counters are full.}} Customers bring {100 * R['formula'][0]['rho']:.0f}\% of the work two counters can do, and more once the table closes, so the line grows until tickets stop at 16:30.
 \item \textbf{{The third counter does most of the work.}} It saves {PAIR[('I', 'II')]['dbar']:.0f} minutes more than training the staff.
 \item \textbf{{It is needed all day.}} Closing it at 13:00 adds {-PAIR[('IIIa', 'IIIb')]['dbar']:.0f} minutes.
 \item \textbf{{The table hardly matters.}} Keeping it saves {-ST['long']['dbar']:.2f} minutes (3000 days) and costs
@@ -82,8 +82,8 @@ $H_0$ & Test & Result & Decision\\\midrule
 \bottomrule\end{{tabular}}\end{{center}}
 
 \section{{What stays open}}
-With a third counter all day our waits are about half of the paper's. Bad luck in five runs and a slow new teller do not explain it, and the
-paper does not give enough detail to find the cause. The advice is the same in both. The input data come from one day in
+With a third counter all day our waits are about half of the paper's. Bad luck in five runs does not explain it. A slow new
+teller, 11 to 12 minutes per customer, would explain II, III.a and IV but not III.b. The advice is the same in both. The input data come from one day in
 one branch, and the new counter's speed and the breakdown times are our assumptions.
 \end{{document}}
 """

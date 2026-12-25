@@ -34,6 +34,7 @@ V = dict(
     rho3=f"{R['formula'][1]['rho']:.2f}", lam=f"{R['formula'][0]['lam']:.4f}",
     over15cur=f"{100 * cur['over15'][0]:.0f}", over15IV=f"{100 * SC['IV']['over15'][0]:.0f}",
     over30cur=f"{100 * cur['over30'][0]:.0f}",
+    s4=f"{R['slow_teller']['IV']['12.0'][0]:.1f}", s3b=f"{R['slow_teller']['IIIb']['12.0'][0]:.1f}",
     sp12=f"{R['new_counter_speed']['12.0'][0]:.2f}",
     g20cur=f"{R['growth']['Current']['1.2'][0]:.0f}", g20IV=f"{R['growth']['IV']['1.2'][0]:.1f}",
     g20II=f"{R['growth']['II']['1.2'][0]:.1f}",
@@ -143,8 +144,8 @@ TEX = r"""\documentclass[11pt,a4paper]{article}
 average. The authors test four changes and recommend adding a counter, removing the information table and putting
 every counter on the same shift. This project rebuilds their model as a discrete-event simulation in plain Python. We check the simulator against the Erlang-C formula and a second SimPy model, compare it with the paper, and analyse
 <<R>> simulated days per alternative with confidence intervals and hypothesis tests. The model reproduces the current bank
-(<<wcur>> $\pm$ <<wcur_hw>> minutes) and the training alternative (<<wI>> $\pm$ <<wI_hw>>). With three counters our waits are about half of the paper's, and neither the luck of five runs nor a slow new teller
-explains the gap. Five simulated days, the paper's sample size, leave $\pm$<<hw5>> minutes of uncertainty on the current
+(<<wcur>> $\pm$ <<wcur_hw>> minutes) and the training alternative (<<wI>> $\pm$ <<wI_hw>>). With three counters our waits are about half of the paper's, the luck of five runs does not explain the gap,
+and a slow new teller explains only part of it. Five simulated days, the paper's sample size, leave $\pm$<<hw5>> minutes of uncertainty on the current
 wait. We agree with the paper's choice of a third counter and no information table: alternative IV adds <<d_staff>> staff
 hours a day and removes about <<d_wait>> customer hours of waiting. Keeping the table (alternative II) would save only
 <<d_long>> minutes more.
@@ -409,7 +410,7 @@ types~1 and~2 alone. Each customer takes about 6.92 minutes, so the offered load
 type~3 customer or breakdown. Figure~\ref{fig:profile} shows the line growing all day, until the ticket machine stops.
 Training (alternative~I) slows this growth but does not stop it. A third counter keeps the line near two people.
 \item \textbf{With a third counter our waits are about half the paper's.} Section~\ref{sec:gap} tests two explanations,
-five unlucky runs and a slow new teller, and neither one fits.
+five unlucky runs and a slow new teller. The first does not fit, the second fits three of the four setups.
 \item \textbf{III.a and IV differ only in paid hours.} In III.a, counters~1 and~2 already work to 17:00, and counter~3
 works until the bank is empty. In our reading of IV, counter~3 also serves whoever is left at 17:00. The waits are then
 identical by construction. The paper's gap of one minute (9.89 against 10.88) fits its shorter run for IV and the noise
@@ -500,9 +501,11 @@ five-day experiments are at least as high. For alternative II only <<share_II>>\
 a good explanation.
 
 \paragraph{A slow new teller?}\label{sec:speed} The paper does not give the new counter's speed; we assume 6.92 minutes.
-Table~\ref{tab:speed} reruns alternative II with a slower teller. At 12 minutes per customer the wait matches the paper,
-but that teller would be busy <<b12>>\% of the shift, and the paper's Table~IV says 59.78\%. A slow teller is ruled out
-by the paper's own numbers.
+Table~\ref{tab:speed} reruns alternative II with a slower teller. At 12 minutes per customer the wait matches the paper.
+The same teller in the other setups (1000 days each) gives <<s4>> minutes for III.a and IV, where the paper has 9.89 and 10.88, but only
+<<s3b>> minutes for III.b, where the paper has 32.07. Busy times cannot decide the question, because the paper's own tables disagree: the
+new counter is busy 59.78\% in II and 82.46\% in IV. A slow teller can therefore explain a part of the gap, not all of it. With that
+teller alternative IV still waits <<s4>> minutes against <<wcur>> today, so the recommendation does not depend on this.
 \begin{table}[H]\centering\small
 \caption{Alternative II with different mean service times of the new counter.}\label{tab:speed}
 \begin{tabular}{lccccc}

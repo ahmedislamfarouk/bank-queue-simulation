@@ -391,6 +391,7 @@ wcur, hcur = cur["wait_Q2"]
 FR, LG, LT = ST["five_runs"], ST["long"], ST["little"]
 w4 = SC["IV"]["wait_Q2"][0]
 rho2, lam = R["formula"][0]["rho"], R["formula"][0]["lam"]
+rho3 = (lam + 1 / 29.62) * R["formula"][0]["Ts"] / 2             # after 12:15 the information customers join Q2 too
 co = R["cost"]
 ch = R["chi2"]
 VP, VS, PR = ST["vs_paper"], ST["vs_simpy"], {(p["a"], p["b"]): p for p in ST["paired"]}
@@ -429,11 +430,11 @@ s, A = page("1  Motivation: customers wait forty minutes",
             "The paper studies one bank branch in Malaysia. This is its Table 2: customers wait 39.47 minutes on "
             "average for a counter, and both counters are busy about eighty percent of the time. The manager wanted a "
             "shorter wait at a low cost. So which change helps most?", src=SRC_PAPER + ", Table II")
-say(s, ["!!Bank:!!  one branch\nJohor Bahru, Malaysia", "!!Problem:!!  mean wait\n39.47 min in Q2",
+say(s, ["!!Bank:!!  one branch\nJohor Bahru, Malaysia", "!!Problem:!!  mean wait\n39.47 min for a counter",
         "!!Manager:!!  shorter wait\nat a low cost", "!!Question:!!  which change\nhelps most"], w=8.6, pt=PT, gap=30)
 bx = img(s, "paper_tab2", X0 + 9.4, 4.2, X1 - X0 - 9.4, 7.2, cred="Madadi et al. 2013, Table II: outputs of the "
                                                                    "current configuration")
-ring(s, bx[0] + 0.005 * bx[2], bx[1] + 0.705 * bx[3], 0.99 * bx[2], 0.095 * bx[3])
+ring(s, bx[0] + 0.005 * bx[2], bx[1] + 0.732 * bx[3], 0.99 * bx[2], 0.092 * bx[3])
 
 s, A = page("1  Motivation: what the authors did",
             "The authors observed the bank for one day, fitted distributions, and built the model in the commercial "
@@ -459,7 +460,7 @@ s, A = page("1  What we did: the paper's study, step by step",
             "So this is our project. The top row is the paper, the bottom row is us, with the same six steps. We took their "
             "measured inputs and repeated the chi-squared test. Instead of WITNESS we wrote our own program in Python. We "
             "checked it with a formula, with a second program and against the paper. We ran a hundred days instead of five, "
-            "and used graphs and t-tests. The result: alternative four is confirmed.",
+            "and used graphs and t-tests. The result agrees with the paper: add a third counter and remove the table.",
             src=SRC_PAPER + "; results.json; stats.json")
 chart(G.steps, x=X0, y=3.9, w=XW, h=8.4)
 
@@ -498,7 +499,7 @@ s, A = page("2  Input data: the chi-squared test",
             f"keep the null hypothesis: the data do not contradict exponential arrivals. Now Abdallah shows our simulator.",
             src=SRC_PAPER + ", Table I; bank_sim.chi_squared")
 say(s, ["!!H₀:!!  gaps ~ Exp(3.89)", f"!!χ²₀ = {ch['total']:.2f}!!\ncritical 12.59, 6 d.f.",
-        f"!!Result:!!  keep H₀\np = {ST['chi2_p']:.2f}, exponential fits"], w=8.6, pt=PT, gap=30)
+        f"!!Result:!!  keep H₀\np = {ST['chi2_p']:.2f}, not rejected"], w=8.6, pt=PT, gap=30)
 chart(G.chi2)
 
 # ======================================================================================================================
@@ -566,7 +567,7 @@ s, A = page("3  The system: what goes in",
 say(s, ["!!Start from:!!  today's bank\nor an alternative", "!!Counters:!!  how many, how fast\nopen until when",
         "!!Table:!!  open or closed", "!!Customers:!!  30% fewer\nto 50% more", "!!Breakdowns:!!  how often\nhow long"],
     w=11.0, pt=PT, gap=30)
-img(s, see_through("app_input"), X0 + 11.6, 3.85, X1 - X0 - 11.6, 9.0)
+img(s, see_through("app_input"), X0 + 8.4, 3.85, X1 - X0 - 8.4, 9.0)
 
 VIDEO, POSTER = HERE / "figs" / "demo_deck.mp4", HERE / "figs" / "demo_deck.png"
 
@@ -623,7 +624,7 @@ s, A = page("3  The system: what comes out",
             src="app.py, alternative IV, 100 days")
 say(s, ["!!Run:!!  100 days\nsame customers", "!!Output:!!  mean ± interval", "!!Compare:!!  today's bank",
         "!!Test:!!  paired t-test\nand its decision"], w=7.6, pt=PT, gap=30)
-say(s, ["!!Try it:!!  ahmedislamfarouk.github.io/bank-queue-simulation/app"], x=X0 + 7.9, y=11.9, w=XW - 7.9, pt=30)
+say(s, ["!!Try it:!!  ahmedislamfarouk.github.io/bank-queue-simulation"], x=X0 + 7.9, y=11.9, w=XW - 7.9, pt=30)
 img(s, see_through("app_output"), X0 + 7.9, 3.95, X1 - X0 - 7.9, 8.8)
 
 s, A = page("4  Verification: the M/M/m special case",
@@ -659,7 +660,7 @@ say(s, ["!!Little:!!  L = λ W", "!!So:!!  N = L T ∕ W", "!!Paper's tables:!! 
         f"!!Ours:!!  {cur['customers'][0]:.0f} a day"], w=8.6, pt=PT, gap=30)
 chart(G.little)
 
-s, A = page("4  Validation: today's bank matches the paper",
+s, A = page("4  Validation: today's wait matches the paper",
             f"Do the waits match? The paper's value is a mean of only five runs, so it is uncertain too, and the grey "
             f"intervals show that. The t-test uses both uncertainties. The current bank agrees, p {VP['Current']['p']:.2f}, "
             f"and so does training. With a third counter our waits are about half of the paper's, and three of those four "
@@ -678,16 +679,17 @@ say(s, ["!!Repeat:!!  5 days, 600 times", "!!Current:!!  39.47 is\nan ordinary r
         f"!!II:!!  only {100 * FR['II']['share_ge']:.1f}% reach\n9.07, not luck"], w=7.2, pt=PT, gap=34)
 chart(G.five_runs, x=X0 + 7.5, y=4.0, h=8.6)
 
-nb = R["new_counter_busy"]
+ST_ = R["slow_teller"]
+fit = {k: G.meets(ST_["II" if k == "II" else "IV"], pap[k]["wait"]) for k in ("II", "IIIa", "IV")}
 s, A = page("4  Is it a slow new teller?",
-            f"The paper never gives the new teller's speed; we assume 6.92 minutes. A teller at twelve minutes would give the "
-            f"paper's wait of nine minutes. But then the teller would be busy {nb['12.0'][0]:.0f} percent of the shift, and "
-            f"the paper's own table says 60. So a slow teller is ruled out too. The cause stays open; it is probably a rule "
-            f"in the WITNESS model that the paper does not describe. Now Ahmed "
-            f"presents the results.",
-            src="results.json, new_counter_speed and new_counter_busy; paper Table IV")
-say(s, ["!!At 12 min:!!  the wait fits", f"!!But:!!  {nb['12.0'][0]:.0f}% busy\npaper says 60%",
-        "!!So:!!  ruled out", "!!Cause:!!  still open"], w=8.6, pt=PT, gap=30)
+            f"The paper never gives the new teller's speed; we assume 6.92 minutes. So we tried slower tellers. At eleven or twelve "
+            f"minutes our waits reach the paper's in two, three a and four. But three b only reaches "
+            f"{ST_['IIIb']['12.0'][0]:.0f} minutes against 32. So a slow teller can explain part of the gap, not all of it, and "
+            f"without the authors' model file we cannot prove it. Even with that teller, alternative four waits "
+            f"{ST_['IV']['12.0'][0]:.0f} minutes and not {wcur:.0f}, so the advice stays. Now Ahmed presents the results.",
+            src="results.json, slow_teller, 1000 days each; paper Tables IV to VII")
+say(s, [f"!!At {min(fit.values()):.0f} to {max(fit.values()):.0f} min:!!  II, III.a\nand IV fit the paper", f"!!But III.b:!!  {ST_['IIIb']['12.0'][0]:.0f} min\npaper says 32",
+        "!!So:!!  part of the gap\nnot all of it"], w=8.6, pt=PT, gap=30)
 chart(G.speed)
 
 # ======================================================================================================================
@@ -698,9 +700,9 @@ s, A = page("5  Scatter diagrams: one day is one observation",
              f"the next. Customers one after another lie on a line: r one is {IND['r1_cust_day']:.2f}. They wait "
              f"together, so they are not independent.",
              f"Days one after another are scattered: r one is {IND['r1_days']:.2f}, inside the bound "
-             f"{IND['bound']:.2f}. Days are independent, so every interval and test from here uses the hundred daily "
+             f"{IND['bound']:.2f}. Each day has its own random numbers, so days are independent, and every interval and test from here uses the hundred daily "
              f"means."], src=L9 + ", scatter diagrams; stats.json, independence")
-say(s, [f"!!Customers:!!\nr₁ = {IND['r1_cust_day']:.2f}, linked", f"!!Days:!!\nr₁ = {IND['r1_days']:.2f}, independent",
+say(s, [f"!!Customers:!!\nr₁ = {IND['r1_cust_day']:.2f}, linked", f"!!Days:!!\nr₁ = {IND['r1_days']:.2f}, not linked",
         "!!So:!!  one day =\none observation"], w=6.9, pt=PT, gap=34)
 chart(G.scatter2, x=X0 + 7.2, y=4.2, h=8.4)
 
@@ -716,21 +718,21 @@ chart(G.clt)
 
 s, A = page("5  Time series: with two counters the line grows all day",
             f"The length of Q2 through the day, averaged over a hundred days. Today the line grows all day, because the "
-            f"customers bring {100 * rho2:.0f} percent of the work two counters can do, and only shrinks after the tickets stop at 16:30. Training "
+            f"customers bring {100 * rho2:.0f} percent of the work two counters can do, and {100 * rho3:.0f} percent once the table closes. It only shrinks after the tickets stop at 16:30. Training "
             f"slows it, III.b helps only until one o'clock, and with three counters all day the line stays near two "
             f"people.", src=L9 + ", time series plots; results.json, profile")
-say(s, ["!!Today:!!  grows until 16:30", f"!!Load:!!  {100 * rho2:.0f}% of what\ntwo counters can serve",
+say(s, ["!!Today:!!  grows until 16:30", f"!!Load:!!  {100 * rho2:.0f}% of capacity\n{100 * rho3:.0f}% after 12:15",
         "!!IV:!!  stays near 2"], w=8.6, pt=PT, gap=30)
 chart(G.profile)
 
 c0, c4 = CU["Current"], CU["IV"]
 s, A = page("5  Histograms: with IV most customers hardly wait",
-            f"Every customer's wait, {c0['n']:,} customers for the current bank. Both histograms are skewed: today the "
+            f"Every customer's wait, {c0['n']:,} customers of all days together for the current bank. Both histograms are skewed: today the "
             f"mean is {c0['mean']:.0f} minutes but the median only {c0['median']:.0f}, and {100 * c0['over15']:.0f} "
             f"percent wait over fifteen minutes. With alternative four, {100 * c4['hist']['rel'][0]:.0f} percent wait "
             f"under ten minutes and only {100 * c4['over15']:.0f} percent over fifteen.",
             src=L9 + ", numerical summaries and histograms; stats.json, customers")
-table(s, X0, 3.9, [3.4, 2.7, 2.6], ["", "Current", "IV"],
+table(s, X0, 3.9, [3.6, 2.6, 2.5], ["per customer", "Current", "IV"],
       [["mean", f"{c0['mean']:.1f}", f"{c4['mean']:.1f}"], ["median", f"{c0['median']:.1f}", f"{c4['median']:.1f}"],
        ["s", f"{c0['s']:.1f}", f"{c4['s']:.1f}"], ["IQR", f"{c0['iqr']:.1f}", f"{c4['iqr']:.1f}"],
        ["skewness", f"{c0['skew']:.2f}", f"{c4['skew']:.2f}"],
@@ -759,8 +761,8 @@ s, A = page("6  Paired t-test: the third counter saves the most",
              f"not convincing, so we ran three thousand days: {-LG['dbar']:.2f} plus or minus {LG['hw']:.2f}. It is real, but "
              f"less than a minute. III.a and IV serve customers in the same way, so only the paid hours differ."],
             src="stats.json, paired and long")
-say(s, [f"!!IV vs today:!!  −{PR[('Current', 'IV')]['dbar']:.0f} min", f"!!Training:!!  −{pc['dbar']:.0f} min", f"!!3rd counter:!!  −{p3['dbar']:.0f} min more",
-        f"!!No table:!!  +{-p2['dbar']:.1f} min\nclose, so 3000 days:\n+{-LG['dbar']:.2f} ± {LG['hw']:.2f}, real but small"],
+say(s, ["!!H₀:!!  same mean wait\nα = 0.05", f"!!IV:!!  saves {PR[('Current', 'IV')]['dbar']:.0f} min", f"!!Training:!!  saves {pc['dbar']:.0f} min",
+        f"!!3rd counter:!!  saves {p3['dbar']:.0f} more", f"!!No table:!!  costs {-p2['dbar']:.1f} min\n3000 days: {-LG['dbar']:.2f} ± {LG['hw']:.2f}"],
     w=8.8, pt=PT, gap=24)
 chart(G.diffs)
 
@@ -799,16 +801,17 @@ chart(G.cost)
 s, A = page("Summary: a third counter and no table",
             f"To conclude, here are all six setups. A third counter all day cuts the wait from about {wcur:.0f} to "
             f"{w4:.0f} minutes, and the paired tests confirm it. Keeping the table saves less than a minute more, so we "
-            f"support the paper's choice. Today's bank matches the paper; the three-counter waits do not, and we showed that "
-            f"neither luck nor a slow teller explains it. And five runs are too few to rank close alternatives. Thank you.",
+            f"support the paper's choice. Today's bank matches the paper; the three-counter waits are lower than the paper's, "
+            f"and a slow new teller explains only part of that. Two limits: all the data come from one observed day, and the new counter's speed is our "
+            f"assumption. Thank you.",
             src="results.json; stats.json")
 table(s, X0, 4.0, [2.6, 3.7, 2.2, 2.6, 2.5], ["", "Wait, ours", "Paper", "Over 15 min", "Staff h"],
       [[("!!%s!!" if k in ("IIIa", "IV") else "%s") % LAB[k], f"{SC[k]['wait_Q2'][0]:.1f} ± {SC[k]['wait_Q2'][1]:.1f}",
         f"{pap[k]['wait']:.1f}", f"{100 * SC[k]['over15'][0]:.0f}%", f"{co[k]['teller_h']:.1f}"] for k in G.ORDER],
       pt=28, rh=1.0)
 say(s, ["!!Best:!!  3rd counter, no table", f"!!Saves:!!  {wcur - w4:.0f} min per customer\np < 0.001",
-        f"!!Checked:!!  Erlang-C, SimPy\nLittle's law, the paper", "!!Open:!!  the paper's higher\n3-counter waits",
-        "!!5 runs:!!  too few to rank"], x=X0 + 14.4, y=4.0, w=XW - 14.4, pt=34, gap=24)
+        "!!Checked:!!  Erlang-C, SimPy, paper", "!!Open:!!  the paper's higher\n3-counter waits",
+        "!!Limits:!!  one observed day\nnew counter's speed assumed"], x=X0 + 14.4, y=4.0, w=XW - 14.4, pt=34, gap=24)
 
 s, A = page("References", "These are our sources.")
 text(s, X0, Y0 - 0.2, XW, 8.6,
@@ -865,7 +868,8 @@ s, A = page("Backup: the t-tests in numbers",
             "The tests against the paper, with the noise of its five runs included, and the two-sample tests against "
             "SimPy, a hundred days each, alpha five percent, critical t 1.98.", src="stats.json")
 table(s, X0, 4.0, [2.6, 3.0, 3.0, 2.6, 2.8, 3.0, 2.6, 2.8],
-      ["setup", "paper", "ours", "t vs paper", "p", "SimPy", "t vs SimPy", "p"], trs, pt=28, rh=1.0)
+      ["setup", "paper", "ours", "t vs paper", "p", "SimPy", "t vs SimPy", "p"], trs, pt=28, rh=0.9)
+eq(s, r"t_0=\frac{\bar{x}_1-\bar{x}_2}{s_p\sqrt{1/n_1+1/n_2}}", X0, 10.9, 2.2, 10.0)
 BACKUP.append(s.slide_id)
 
 prow = [[f"{LAB[p['a']]} − {LAB[p['b']]}", f"{p['dbar']:+.2f}", f"{p['sd']:.2f}",
@@ -876,6 +880,16 @@ s, A = page("Backup: the paired t-tests in numbers",
             src="stats.json, paired")
 table(s, X0, 4.0, [5.0, 3.4, 3.4, 3.4, 3.4, 3.4], ["pair A − B", "d̄ (min)", "s_{d}", "t_{0}", "p", "decision"],
       prow, pt=30, rh=1.0)
+eq(s, r"t_0=\frac{\bar{d}}{s_d/\sqrt{n}}\,,\qquad n=100,\quad t_{0.025,\,99}=1.98", X0, 11.25, 2.1, 14.0)
+BACKUP.append(s.slide_id)
+
+cell = lambda k, c: f"{100 * SC[k]['busy ' + c][0]:.0f} / {pap[k]['busy'][c]:.0f}" if "busy " + c in SC[k] else "—"
+s, A = page("Backup: how busy the counters are",
+            "Busy time as a share of the shift, ours and the paper's, in percent. The paper chooses alternative four partly for this: "
+            "its counters are used evenly. We see that too, 71, 66 and 72 percent. Our shares for today's bank are higher than the paper's; its "
+            "shares do not say over which hours they are measured, so we compare the waits, not these.", src="results.json; paper Tables II to VII")
+table(s, X0, 4.0, [3.4, 4.6, 4.6, 4.6, 4.6], ["ours / paper, %", "Counter 1", "Counter 2", "Counter 3", "Table"],
+      [[LAB[k]] + [cell(k, c) for c in ("Counter 1", "Counter 2", "Counter 3", "Table")] for k in G.ORDER], pt=30, rh=1.0)
 BACKUP.append(s.slide_id)
 
 s, A = page("Backup: formula or simulation",
@@ -887,11 +901,11 @@ chart(G.formula)
 BACKUP.append(s.slide_id)
 
 s = code_slide("Backup: from the paper to the code", "bank_sim.py",
-           [(46, 48), "...", (50, 51), (54, 55), "...", 89, "...", (94, 97)],
+           [(46, 48), "...", (50, 51), (54, 55), "...", 90, "...", (95, 98)],
            [((46, 48), "!!Counter:!!  minutes\nclosing, breakdowns"),
             ((50, 55), "!!Alternative:!!  counters\nand table or not"),
-            ((89,), "!!Arrivals:!!  every 3.89\nand 29.62 min"),
-            ((94, 97), "!!Gaps:!!  prime 34 ± 5\nothers exponential")],
+            ((90,), "!!Arrivals:!!  every 3.89\nand 29.62 min"),
+            ((95, 98), "!!Gaps:!!  prime 34 ± 5\nothers exponential")],
            ["How does the paper become a program? Its numbers go in as data.",
             "One. Each counter is one line: its mean service time, when it closes, and if it breaks down.",
             "Two. An alternative is a list of counters, with or without the table. So trying a new idea means editing one line.",
@@ -900,10 +914,10 @@ s = code_slide("Backup: from the paper to the code", "bank_sim.py",
 BACKUP.append(s.slide_id)
 
 s = code_slide("Backup: code of the event list and the clock", "bank_sim.py",
-           [(84, 87), "...", (156, 157), "...", (162, 164), "...", (166, 174), "...", 200],
-           [((84, 87), "!!Book!!  an event\nin a heap sorted by time"), ((157, 162), "!!Pop!!  the earliest\nthe clock jumps to it"),
-            ((166, 171), "!!Arrival!!  joins\nQ3, prime line or Q2"), ((172, 174), "!!Next arrival!!\nonly before 16:30"),
-            ((200,), "!!Dispatch:!!  free\ncounters call")],
+           [(85, 88), "...", (161, 162), "...", (167, 169), "...", (171, 179), "...", 205],
+           [((85, 88), "!!Book!!  an event\nin a heap sorted by time"), ((162, 167), "!!Pop!!  the earliest\nthe clock jumps to it"),
+            ((171, 176), "!!Arrival!!  joins\nQ3, prime line or Q2"), ((177, 179), "!!Next arrival!!\nonly before 16:30"),
+            ((205,), "!!Dispatch:!!  free\ncounters call")],
            ["This is the heart of the code, shortened, with its real line numbers.",
             "One. push books an event on a heap, so the earliest is always on top.",
             "Two. The loop pops the earliest event and the clock jumps to its time.",
@@ -913,11 +927,11 @@ s = code_slide("Backup: code of the event list and the clock", "bank_sim.py",
 BACKUP.append(s.slide_id)
 
 s = code_slide("Backup: code of who is called next", "bank_sim.py",
-           [(123, 138), "...", (149, 153)],
-           [((127, 131), "!!Broken!!  while busy\ngoes down when free"),
-            ((134, 135), "!!Type 2 first!!\nthe wait is recorded"),
-            ((136, 138), "!!Service!!  drawn\ndeparture booked"),
-            ((150, 153), "!!Free counters!!\nin random order")],
+           [(124, 139), "...", (154, 158)],
+           [((128, 132), "!!Broken!!  while busy\ngoes down when free"),
+            ((135, 136), "!!Type 2 first!!\nthe wait is recorded"),
+            ((137, 139), "!!Service!!  drawn\ndeparture booked"),
+            ((155, 158), "!!Free counters!!\nin random order")],
            ["This function decides who is served next.",
             "One. A counter that broke down during a service goes down now that it is free, for twelve minutes.",
             "Two. Prime-account customers are taken first, otherwise the first in Q2, and the wait from the ticket to "
@@ -927,9 +941,9 @@ s = code_slide("Backup: code of who is called next", "bank_sim.py",
 BACKUP.append(s.slide_id)
 
 s = code_slide("Backup: code of the 100 days", "bank_sim.py",
-           [75, "...", 233, (235, 238), "...", 241, 243, "...", 245],
-           [((75,), "!!Two streams!!\narrivals and services"), ((235, 238), "!!Interval!!\nmean ± t s ∕ √n"),
-            ((243, 245), "!!100 days!!\nseeds 1 to 100")],
+           [76, "...", 238, (240, 243), "...", 246, 248, "...", 250],
+           [((76,), "!!Two streams!!\narrivals and services"), ((240, 243), "!!Interval!!\nmean ± t s ∕ √n"),
+            ((248, 250), "!!100 days!!\nseeds 1 to 100")],
            ["Two more pieces turn one day into a statistical study.",
             "One. Each day has one random stream for arrivals and one for services, so every alternative sees the same "
             "customers. These are common random numbers.",
@@ -948,8 +962,8 @@ s = code_slide("Backup: code of the SimPy model", "bank_simpy.py",
             "Three. It serves and loops back."], pt=26)
 BACKUP.append(s.slide_id)
 
-s = code_slide("Backup: code of the breakdowns", "bank_sim.py", [(180, 193)],
-               [((180, 188), "!!Fails:!!  down now\nor after the customer"), ((189, 193), "!!Repair:!!  book\nthe next failure")],
+s = code_slide("Backup: code of the breakdowns", "bank_sim.py", [(185, 198)],
+               [((185, 193), "!!Fails:!!  down now\nor after the customer"), ((194, 198), "!!Repair:!!  book\nthe next failure")],
                ["The breakdown events.", "A free counter goes down at once; a busy one is marked and goes down when its "
                 "customer leaves.", "After a repair the next failure is booked, on average 180 minutes later."], pt=24)
 BACKUP.append(s.slide_id)

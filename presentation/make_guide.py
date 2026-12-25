@@ -17,7 +17,7 @@ SC = R["scenarios"]
 WPM = 130
 ST = json.loads((HERE.parent / "stats.json").read_text())
 WHO = [("Farah", 1, 10, "the paper, what we did, the model and its data"),
-       ("Abdallah", 11, 15, "our simulator and the live app"),
+       ("Abdallah", 11, 15, "our simulator and the live page"),
        ("Moaaz", 16, 21, "how we checked it"),
        ("Ahmed", 22, 33, "the results in graphs and hypothesis tests")]
 LAST = 33                      # slides after this are backup, not timed
@@ -43,6 +43,7 @@ QA = {
     "2  Input data: the chi-squared test": [
         ("Why 6 degrees of freedom?", "8 classes, minus 1 because the counts add up to n, minus 1 more because the mean "
                                       "3.89 was estimated from the same data."),
+        ("Did you test the service times too?", "No. The paper prints the counts only for type 1 arrivals, so only that test can be repeated."),
         ("What if χ² had been above 12.59?", "Then we would reject the exponential model, fit another distribution "
                                              "(for example Erlang or lognormal) and test that one.")],
     "Backup: the chi-squared test worked out": [
@@ -71,6 +72,7 @@ QA = {
                                        "compares it with today's bank on the same customers."),
         ("Where do the starting numbers come from?", "From the paper: its measured service times, opening hours and arrivals.")],
     "3  The system: what comes out": [
+        ("Is the bank always empty by 19:15?", "No. In 40 of our 100 days today's bank runs later. The mean finish is 18:40."),
         ("Are these the numbers of the report?", "Yes, it is the same program and the same 100 days."),
         ("What is the plus or minus?", "The 95% confidence interval of the mean, with Student's t.")],
     "3  Our simulator: the event loop": [
@@ -80,6 +82,8 @@ QA = {
     "Backup: code of who is called next": [("Can type 2 interrupt a service?", "No, the paper assumes no interruption: type 2 "
                                                                          "only goes to the front of the line.")],
     "2  The model: customers, lines and counters": [
+        ("Are they really the same customers in both banks?", "The same people arrive at the same minutes. Their service times are drawn when a "
+                                                              "counter calls them, so those can differ."),
         ("What are common random numbers?", "Arrivals and services use separate random streams. With the same seed "
                                             "every alternative gets the same customers, so a difference between "
                                             "alternatives is caused by the alternative, not by luck. It also lets us "
@@ -101,11 +105,15 @@ QA = {
                                                   "teller that broke down while busy stayed free until the next customer "
                                                   "came. We fixed it; the mean waits moved by less than 0.6 minutes.")],
     "4  Little's law finds 141 customers in the paper": [
+        ("The real bank had 134 customers. Why do you have 140?", "The paper's own arrival rates give 139 a day. One real day of 134 is well "
+                                                                  "inside the day-to-day variation."),
+        ("Is there a second way to count?", "Yes, busy time divided by service time. It is rougher: 132 to 153 over the six tables. "
+                                            "We trust Little's law more because it needs no assumption about shifts."),
         ("Show me the calculation.", "Current bank: L = 8.75, W = 39.47, T = 600. N = 8.75 × 600 / 39.47 = 133 through Q2, "
                                      "plus 8 at the table (0.04 × 600 / 3.03) = 141."),
         ("Why 465 for alternative IV?", "With 600 it gives 182 customers, which is impossible with the same arrivals. With "
                                         "465, the time from 9:15 to 17:00, it gives 141 like the others.")],
-    "4  Validation: today's bank matches the paper": [
+    "4  Validation: today's wait matches the paper": [
         ("Where do the paper's intervals come from?", "The paper gives none. We assume its days vary as much as ours, so "
                                                       "its standard error is s/√5. The test uses s√(1/100 + 1/5)."),
         ("III.b has p = 0.050, reject or not?", "It is just above 0.05, so we keep H0 and call it borderline. The 600 "
@@ -115,9 +123,16 @@ QA = {
                                  "distribution, only counting.")],
     "4  Is it a slow new teller?": [
         ("So who is right, you or the paper?", "We cannot tell without the WITNESS file. Today's bank and training match; the "
-                                               "customers match by Little's law. The gap only appears with a third counter, "
-                                               "so a rule for sharing customers between counters is the likely place."),
-        ("Does the gap change your recommendation?", "No. In both models a third counter all day is far better than two.")],
+                                               "customers match by Little's law. The gap only appears with the new counter, "
+                                               "whose speed the paper does not print."),
+        ("Can the busy times settle it?", "No. The paper gives the same new counter 60% busy in II and 82% in IV, so its own tables "
+                                          f"disagree. Ours at 12 minutes is {R['slow_teller']['II']['12.0'][1]:.0f}% and {R['slow_teller']['IV']['12.0'][1]:.0f}%."),
+        ("Does the gap change your recommendation?", f"No. Even with a 12-minute teller IV waits {R['slow_teller']['IV']['12.0'][0]:.0f} minutes, "
+                                                     "against 41 today.")],
+    "Backup: how busy the counters are": [
+        ("Why IV and not III.a, if III.a needs fewer staff hours?", f"The waits are identical. III.a pays {60 * (R['cost']['IV']['teller_h'] - R['cost']['IIIa']['teller_h']):.0f} "
+                                                                     "minutes a day less, because counter 3 goes home when the bank is empty. IV gives every "
+                                                                     "teller the same fixed shift. The paper prefers IV; for the customers they are equal.")],
     "5  Scatter diagrams: one day is one observation": [
         ("What are the points along the two axes on the left?", "Prime-account customers. They skip the line, so a wait near "
                                                                 "zero sits next to a long one."),
@@ -195,7 +210,7 @@ ran every alternative for 100 simulated days. The results are analysed with the 
 <li>Alternative IV: {iv['wait_Q2'][0]:.1f} ± {iv['wait_Q2'][1]:.1f} min (paper 10.88); {100 * iv['over15'][0]:.0f}% wait over 15 min (today {100 * cur['over15'][0]:.0f}%).</li>
 <li>Chi-squared {R['chi2']['total']:.3f} &lt; 12.592 with 6 degrees of freedom, p = {ST['chi2_p']:.2f}: the data do not contradict exponential arrivals.</li>
 <li>All 5 Erlang-C checks inside the 95% interval; SimPy: keep H0 for all 6 setups (two-sample t).</li>
-<li>Validation: current bank t = {VP['Current']['t']:.2f}, p = {VP['Current']['p']:.2f}. With 3 counters ours are half the paper's: not luck (only {100 * ST['five_runs']['II']['share_ge']:.1f}% of 5-day runs reach 9.07), not a slow teller ({R['new_counter_busy']['12.0'][0]:.0f}% busy against the paper's 60%).</li>
+<li>Validation: current bank t = {VP['Current']['t']:.2f}, p = {VP['Current']['p']:.2f}. With 3 counters ours are half the paper's: not luck (only {100 * ST['five_runs']['II']['share_ge']:.1f}% of 5-day runs reach 9.07), and a slow new teller (11 to 12 min) explains II, III.a and IV but not III.b.</li>
 <li>Little's law on the paper's own tables: 141 customers a day; ours {cur['customers'][0]:.0f}; the paper's text says 129.</li>
 <li>r1 of successive customers {IND['r1_cust_day']:.2f}, of successive days {IND['r1_days']:.2f} (bound ±{IND['bound']:.2f}): one day = one observation.</li>
 <li>Paired t: Current vs IV {PR[('Current', 'IV')]['dbar']:.0f} min, p &lt; 0.001. II vs III.a: p = {PR[('II', 'IIIa')]['p']:.3f}, and {-ST['long']['dbar']:.2f} ± {ST['long']['hw']:.2f} min over 3000 days: real but small.</li>
@@ -204,10 +219,11 @@ ran every alternative for 100 simulated days. The results are analysed with the 
 <h2>Handovers</h2><ul><li>Farah ends slide 10: “Now Abdallah shows our simulator.”</li>
 <li>Abdallah ends slide 15, after the live app: “Now Moaaz shows how we checked it.”</li>
 <li>Moaaz ends slide 21: “Now Ahmed presents the results.”</li>
-<li>Slides 34–45 are backup, with all the code: show them only if asked.</li></ul>
-<h2>The live app, on slide 15 (about one minute)</h2><ul>
-<li>Before the talk: open <b>ahmedislamfarouk.github.io/bank-queue-simulation/app</b> and leave the tab open; the first load takes up to a minute.</li>
-<li>No internet in the room? Run <b>streamlit run app.py</b> in the project folder. It is the same app.</li>
+<li>Slides 34–46 are backup, with all the code: show them only if asked.</li></ul>
+<h2>The live page, on slide 15 (about two minutes)</h2><ul>
+<li>Before the talk: open <b>ahmedislamfarouk.github.io/bank-queue-simulation</b>, scroll once to the end so the app loads, and scroll back up.</li>
+<li>Scroll slowly. The bank fills through the day, then the same minute with a third counter, then the 100 days and the test. The simulator is at the end.</li>
+<li>No internet in the room? Run <b>streamlit run app.py</b> in the project folder. It is the same simulator, without the 3D story.</li>
 <li>Watch one day: press <b>Play the day</b>. The line grows on the left and stays short on the right. Any click stops the clock.</li>
 <li>Run many days: press <b>Run 100 days</b>. Read the mean wait and the decision of the test.</li>
 <li>If there is time, set Counter 1 to work until 13:00 and run again: the wait goes up.</li>

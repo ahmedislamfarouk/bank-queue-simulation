@@ -79,6 +79,17 @@ def main():
     B.SCENARIOS["II"]["counters"][0] = keep
     res["new_counter_speed"], res["new_counter_busy"] = sp, busy
 
+    # 7b. the same slower teller in every setup with a third counter, 1000 days (III.a serves customers exactly like IV)
+    slow = {}
+    for key in ("II", "IIIb", "IV"):
+        slow[key] = {}
+        for mean in (6.92, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0):
+            c = list(B.SCENARIOS[key]["counters"])
+            c[0] = ("Counter 1", mean, *c[0][2:])
+            days = [B.simulate({**B.SCENARIOS[key], "counters": c}, s) for s in range(1, 1001)]
+            slow[key][str(mean)] = [statistics.fmean(d["wait_Q2"] for d in days), 100 * statistics.fmean(d["busy Counter 1"] for d in days)]
+    res["slow_teller"] = slow
+
     # 8. staffing against waiting: teller-hours paid per day and customer-hours spent waiting per day
     cost = {}
     for key, r in sc.items():

@@ -4,9 +4,10 @@ A Python rebuild of the bank simulation in N. Madadi et al., *Modeling and Simul
 IEEE CIMSim 2013 ([doi 10.1109/CIMSim.2013.41](https://doi.org/10.1109/CIMSim.2013.41)).
 Mini-project for Performance Evaluation, Alamein International University. Team: Ahmed, Abdallah, Farah, Moaaz.
 
-**[Open the live app](https://ahmedislamfarouk.github.io/bank-queue-simulation/app/)**: set the counters, the customers and the
-breakdowns, watch a day, run up to 300 days. Nothing to install; the first load takes up to a minute because Python runs inside your
-browser. A [lighter version](https://ahmedislamfarouk.github.io/bank-queue-simulation/) opens at once.
+**[Open the live page](https://ahmedislamfarouk.github.io/bank-queue-simulation/)**: scroll through one simulated day in 3D, then run your
+own bank in the simulator at the end. Nothing to install.
+
+[![The 3D story: the same minute in today's bank and with a third counter](docs/story.png)](https://ahmedislamfarouk.github.io/bank-queue-simulation/)
 
 ![One simulated day: the current bank (grey) and alternative IV (blue) get the same 142 customers](docs/demo.gif)
 
@@ -18,8 +19,8 @@ choice, a third teller and no information table.*
 
 ![The app during a run](docs/app.png)
 
-Live at [ahmedislamfarouk.github.io/bank-queue-simulation/app](https://ahmedislamfarouk.github.io/bank-queue-simulation/app/), or on your
-own computer:
+The simulator [alone in a page](https://ahmedislamfarouk.github.io/bank-queue-simulation/app/) (the first load takes up to a minute,
+because Python runs inside your browser), or on your own computer:
 
 ```bash
 pip install -r requirements.txt
@@ -57,12 +58,10 @@ intervals and a paired t-test against today's bank), or compare all the setups. 
 ![Mean wait per alternative, paper and ours](docs/figs/waits.png)
 
 - The current bank and alternative I match the paper.
-- With a third counter our waits are about half the paper's. We tested two explanations and ruled both out:
-  - **Bad luck:** we repeated the paper's 5-day experiment 600 times. Only 0.7% of the runs reach its 9.07 min for II.
-  - **A slow new teller:** 12 min per customer would give the paper's wait, but that teller would be 83% busy. The paper's
-    own table says 60%.
-
-  The cause is still open.
+- With a third counter our waits are about half the paper's. We tested two explanations:
+  - **Bad luck:** we repeated the paper's 5-day experiment 600 times. Only 0.7% of the runs reach its 9.07 min for II, so luck is ruled out.
+  - **A slow new teller:** the paper does not give the new counter's speed. At 11 to 12 min per customer our waits fit the
+    paper's in II, III.a and IV, but III.b gives 24 min against 32. So this explains a part of the gap, not all of it.
 - III.a and IV serve customers identically in our reading of the paper. Only the staff hours differ.
 - A third counter and no table, the paper's recommendation, still holds with 20% more customers: 12 min, against 85 min
   for today's bank.
@@ -124,11 +123,12 @@ and its outputs, and mostly graphs of the results. The code is in the backup sli
 
 | File | What it is |
 |---|---|
-| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 33 slides + 12 backup, editable charts |
+| [`presentation/Bank_Simulation.pdf`](presentation/Bank_Simulation.pdf) / [`.pptx`](presentation/Bank_Simulation.pptx) | the talk, 33 slides + 13 backup, editable charts |
 | [`presentation/speaker_guide.pdf`](presentation/speaker_guide.pdf) | each slide with who presents it, what to say and likely questions |
 | [`presentation/script.md`](presentation/script.md) | the spoken text only |
 | [`Findings_Summary.pdf`](Findings_Summary.pdf) | the findings on two pages, built by `make_summary.py` |
-| [`app.py`](app.py) | the Streamlit app; `make_web_app.py` builds its web version in `docs/app/` |
+| [`app.py`](app.py) | the Streamlit app; `make_web_app.py` builds its web version in `docs/app/` and the data of the 3D story |
+| [`docs/index.html`](docs/index.html), [`docs/story/`](docs/story) | the 3D story (three.js); every figure in it is one customer of `bank_sim.py` |
 | [`Bank_Report.pdf`](Bank_Report.pdf) | the report, 14 pages |
 | [`Bank_Queue_Simulation.ipynb`](Bank_Queue_Simulation.ipynb) | the notebook: the code explained step by step, with every output |
 | [`bank_sim.py`](bank_sim.py) | the simulator |
@@ -136,7 +136,7 @@ and its outputs, and mostly graphs of the results. The code is in the backup sli
 | [`bank_simpy.py`](bank_simpy.py), [`crosscheck.py`](crosscheck.py) | the independent SimPy model and the comparison, writes [`crosscheck.json`](crosscheck.json) |
 | [`stats_tests.py`](stats_tests.py) | the statistical analysis (lecture 9), writes [`stats.json`](stats.json) |
 | [`demo.py`](demo.py) | the live demo |
-| [`docs/index.html`](docs/index.html), [`docs/sim.js`](docs/sim.js) | the browser version; `node docs/test_sim.cjs` checks it against Python over 3000 days |
+| [`docs/light/`](docs/light/index.html), [`docs/sim.js`](docs/sim.js) | a light JavaScript version that opens at once; `node docs/test_sim.cjs` checks it against Python over 3000 days |
 | `figs.py`, `make_nb.py`, `make_report.py`, `presentation/*.py` | build the figures, notebook, report and slides from the JSON files |
 
 Talk split, about 15 minutes plus a minute of live app: Farah slides 1-10 (the paper, what we did, the model and its data),

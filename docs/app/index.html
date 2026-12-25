@@ -12,15 +12,15 @@
 </style>
 </head>
 <body>
-<div id="wait"><b>Bank Queue Simulator</b><p>Loading Python in your browser. The first visit can take a minute.</p></div>
+<div id="wait"><b>Bank Queue Simulator</b><p>Loading Python in your browser. The first visit takes about a minute, longer on a slow connection.</p></div>
 <div id="root"></div>
 <script type="module">
   import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@0.85.1/build/stlite.js";
   mount({
-    requirements: ["altair", "pandas", "scipy"],
+    requirements: ["altair", "pandas"],
     entrypoint: "app.py",
     files: { "app.py": { url: "./app.py" }, "bank_sim.py": { url: "./bank_sim.py" }, "results.json": { url: "./results.json" } },
-    streamlitConfig: { "theme.base": "light", "theme.primaryColor": "#C92025", "theme.textColor": "#222222", "theme.secondaryBackgroundColor": "#F4F4F4", "theme.baseFontSize": 17, "client.toolbarMode": "minimal" },
+    streamlitConfig: { "theme.base": "light", "theme.primaryColor": "#4A6380", "theme.textColor": "#222222", "theme.secondaryBackgroundColor": "#F4F5F6", "theme.headingFont": "serif", "theme.baseRadius": "small", "theme.baseFontSize": 17, "client.toolbarMode": "minimal" },
   }, document.getElementById("root"));
   const t = setInterval(() => {
     if ([...document.querySelectorAll("h1")].some(h => h.textContent.includes("Bank Queue"))) {

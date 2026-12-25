@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank Queue Simulator</title>
+<style>
+  :root { --ink:#222; --line:#555; --note:#5E5E5E; --panel:#F7F7F7; --soft:#EDEDED; --mid:#D6D6D6; --dark:#8C8C8C;
+          --acc:#4A6380; --accf:#DCE4EE; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #fff; }
+  header { padding: 18px 28px 10px; border-bottom: 1px solid var(--mid); display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 24px; }
+  header p { margin: 0; color: var(--note); }
+  header a { margin-left: auto; color: var(--acc); }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 24px; padding: 18px 28px 40px; max-width: 1500px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--note); margin: 18px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: var(--panel); }
+  button.on, button.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .teller { display: grid; grid-template-columns: 1fr 64px 112px 26px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .teller input[type=number] { width: 64px; }
+  .teller .x { padding: 2px 0; border: none; color: var(--note); font-size: 18px; }
+  .teller label { font-size: 13px; color: var(--note); grid-column: 1 / -1; margin-top: -4px; }
+  .cols { display: grid; grid-template-columns: 1fr 64px 112px 26px; gap: 6px; font-size: 12px; color: var(--note); }
+  input, select { font: inherit; padding: 4px 6px; border: 1px solid var(--dark); border-radius: 5px; background: #fff; }
+  .row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .row input[type=range] { flex: 1; accent-color: var(--acc); }
+  .row .v { min-width: 68px; text-align: right; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .clock { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 10px; }
+  .bank { border: 1px solid var(--mid); border-radius: 8px; padding: 14px 16px; }
+  .boxes { display: flex; gap: 10px; flex-wrap: wrap; }
+  .box { width: 128px; text-align: center; }
+  .box .n { font-size: 13px; color: var(--note); margin-bottom: 3px; }
+  .box .s { border: 1.5px solid var(--line); border-radius: 4px; padding: 10px 0; font-weight: 700; background: var(--panel); }
+  .s.busy { background: var(--acc); color: #fff; }
+  .s.down { background: var(--dark); color: #fff; }
+  .s.closed { background: #fff; color: #9A9A9A; border-style: dashed; }
+  .qlabel { font-size: 13px; color: var(--note); margin: 12px 0 6px; }
+  .dots { min-height: 56px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; max-width: 760px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+  .dot.p { background: var(--acc); }
+  .stats { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 10px; font-size: 16px; }
+  .stats b { font-variant-numeric: tabular-nums; }
+  canvas { width: 100%; display: block; }
+  .chartwrap { margin-top: 14px; border: 1px solid var(--mid); border-radius: 8px; padding: 10px 12px 4px; }
+  .legend { font-size: 13px; color: var(--note); display: flex; gap: 18px; }
+  .legend i { display: inline-block; width: 22px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 700px) { .cards { grid-template-columns: 1fr; } }
+  .card { border: 1px solid var(--mid); border-radius: 8px; padding: 12px 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-variant-numeric: tabular-nums; }
+  .big { font-size: 26px; font-weight: 700; color: var(--acc); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--soft); }
+  th { color: var(--note); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.num, th.num { text-align: right; }
+  .muted { color: var(--note); font-size: 13px; }
+  footer { padding: 0 28px 30px; max-width: 1100px; color: var(--note); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bank Queue Simulator</h1>
+  <p>Change the bank on the left, then play one day or run 100 days.</p>
+  <a href="https://github.com/ahmedislamfarouk/bank-queue-simulation">Project on GitHub</a>
+</header>
+
+<main>
+<section>
+  <h2>Start from</h2>
+  <div class="presets" id="presets"></div>
+
+  <h2>Tellers</h2>
+  <div class="cols"><span>Counter</span><span>min each</span><span>open until</span><span></span></div>
+  <div id="tellers"></div>
+  <button id="add">+ Add a teller</button>
+
+  <h2>Information table</h2>
+  <div class="row"><label><input type="checkbox" id="table"> Open 9:15 to 12:15 for information customers</label></div>
+
+  <h2>Customers</h2>
+  <div class="row"><span>Busier</span><input type="range" id="scale" min="0.8" max="1.5" step="0.05"><span class="v" id="scaleV"></span></div>
+
+  <h2>Breakdowns</h2>
+  <div class="row"><span>Every</span><input type="range" id="mtbf" min="60" max="600" step="10"><span class="v" id="mtbfV"></span></div>
+  <div class="row"><span>Repair</span><input type="range" id="repair" min="0" max="30" step="1"><span class="v" id="repairV"></span></div>
+
+  <h2>Which day</h2>
+  <div class="row"><span>Day</span><input type="number" id="seed" min="1" max="100000" style="width:90px">
+    <button id="rand">Random day</button></div>
+
+  <h2>Speed</h2>
+  <div class="row"><span>Slow</span><input type="range" id="speed" min="3" max="90" step="1"><span>Fast</span></div>
+</section>
+
+<section>
+  <div class="controls">
+    <span class="clock" id="clock">09:15</span>
+    <button class="primary" id="play">Play day</button>
+    <button id="pause" disabled>Pause</button>
+    <button id="skip">Skip to end</button>
+    <button id="many">Run 100 days</button>
+  </div>
+
+  <div class="bank">
+    <div class="boxes" id="boxes"></div>
+    <div class="qlabel">Waiting for a teller <span class="muted">(blue dots are prime-account customers, served first)</span></div>
+    <div class="dots" id="dots"></div>
+    <div class="stats">
+      <span>In line <b id="sLine">0</b></span>
+      <span>Served <b id="sServed">0</b></span>
+      <span>Mean wait so far <b id="sWait">0.0</b> min</span>
+    </div>
+  </div>
+
+  <div class="chartwrap">
+    <div class="legend"><span><i style="background:var(--acc)"></i>this bank</span>
+      <span><i style="background:var(--dark)"></i>current bank, same customers</span></div>
+    <canvas id="chart" height="220"></canvas>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h3>This day</h3>
+      <div class="kv">
+        <span>Mean wait</span><b id="dWait">–</b>
+        <span>Longest wait</span><b id="dMax">–</b>
+        <span>Waited over 15 min</span><b id="d15">–</b>
+        <span>Last customer leaves</span><b id="dEnd">–</b>
+        <span>Customers</span><b id="dN">–</b>
+        <span>Staff hours paid</span><b id="dStaff">–</b>
+      </div>
+    </div>
+    <div class="card">
+      <h3>100 days</h3>
+      <div class="big" id="mWait">–</div>
+      <div class="muted" id="mNote">Mean wait with its 95% confidence interval. Press "Run 100 days".</div>
+      <canvas id="strip" height="90"></canvas>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>Your runs <button id="clear" style="float:right;padding:2px 10px">Clear</button></h3>
+    <table><thead><tr><th>Setup</th><th class="num">Mean wait (100 days)</th><th class="num">Over 15 min</th>
+      <th class="num">Staff hours</th><th class="num">Bank empty at</th></tr></thead><tbody id="runs"></tbody></table>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p><b>How it works.</b> Customers take a ticket from 9:15 to 16:30. Each simulated minute, customers arrive at random
+  times taken from the bank's measured data (one every 3.89 min on average, plus prime-account and information
+  customers). A free teller calls the next customer: prime-account customers first, then first come first served. Service
+  times are random around each teller's average. A teller that breaks down finishes the customer in hand, then is out for
+  the repair time. The day ends when the last customer leaves.</p>
+  <p>This page runs a JavaScript copy of our Python simulator. The report's numbers come from the Python version. Over
+  3000 days the two agree within 95% confidence for all six setups. Based on Madadi et al., "Modeling and Simulation of a
+  Bank Queuing System", IEEE CIMSim 2013.</p>
+</footer>
+
+<script src="../sim.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const CLOSES = [[225, "13:00"], [465, "17:00"], [null, "until empty"]];
+const clock = t => { const m = Math.round(t) + 555; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); };
+const state = { preset: "Current", base: "Current", tellers: [], table: true, scale: 1, mtbf: 180, repair: 12, seed: 59, speed: 25 };
+let run = null, base = null, simT = 0, playing = false, lastFrame = 0, runs = [];
+
+function loadPreset(k) {
+  const p = PRESETS[k];
+  state.preset = state.base = k;
+  state.scale = 1; state.mtbf = 180; state.repair = 12;
+  state.tellers = p.counters.map(c => ({ ...c }));
+  state.table = p.table != null;
+  syncControls(); changed();
+}
+function cfg() {
+  return { counters: state.tellers.map(t => ({ ...t })), table: state.table ? 180 : null, scale: state.scale,
+           mtbf: state.mtbf, repair: state.repair };
+}
+function label() {
+  const p = PRESETS[state.base];
+  const sameBank = JSON.stringify(cfg().counters) === JSON.stringify(p.counters) && state.table === (p.table != null);
+  const t = state.tellers.map(x => `${x.mean}`).join(" / ");
+  return (sameBank ? p.label : `${state.tellers.length} tellers (${t} min)${state.table ? " + table" : ""}`) +
+         (state.scale !== 1 ? `, customers ×${state.scale.toFixed(2)}` : "") +
+         (state.mtbf !== 180 || state.repair !== 12 ? `, breakdown ${state.mtbf}/${state.repair} min` : "");
+}
+
+function syncControls() {
+  $("presets").innerHTML = "";
+  for (const k of Object.keys(PRESETS)) {
+    const b = document.createElement("button");
+    b.textContent = k === "IIIa" ? "III.a" : k === "IIIb" ? "III.b" : k;
+    b.title = PRESETS[k].label;
+    b.className = k === state.preset ? "on" : "";
+    b.onclick = () => loadPreset(k);
+    $("presets").append(b);
+  }
+  $("tellers").innerHTML = "";
+  state.tellers.forEach((t, i) => {
+    const d = document.createElement("div"); d.className = "teller";
+    d.innerHTML = `<span>${t.name}</span><input type="number" min="2" max="20" step="0.1" value="${t.mean}">
+      <select>${CLOSES.map(([v, l]) => `<option value="${v}" ${v === t.close ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <button class="x" title="remove">×</button>
+      <label><input type="checkbox" ${t.fails ? "checked" : ""}> breaks down sometimes</label>`;
+    const [num, sel, x, chk] = [d.querySelector("input[type=number]"), d.querySelector("select"), d.querySelector(".x"), d.querySelector("input[type=checkbox]")];
+    num.onchange = () => { t.mean = Math.max(2, Math.min(20, +num.value || t.mean)); num.value = t.mean; changed(true); };
+    sel.onchange = () => { t.close = sel.value === "null" ? null : +sel.value; changed(true); };
+    chk.onchange = () => { t.fails = chk.checked; changed(true); };
+    x.onclick = () => { if (state.tellers.length > 1) { state.tellers.splice(i, 1); syncControls(); changed(true); } };
+    $("tellers").append(d);
+  });
+  $("add").disabled = state.tellers.length >= 5;
+  $("table").checked = state.table;
+  $("scale").value = state.scale; $("scaleV").textContent = `×${state.scale.toFixed(2)}`;
+  $("mtbf").value = state.mtbf; $("mtbfV").textContent = `${state.mtbf} min`;
+  $("repair").value = state.repair; $("repairV").textContent = `${state.repair} min`;
+  $("seed").value = state.seed; $("speed").value = state.speed;
+}
+
+function changed(custom) {
+  if (custom) { state.preset = null; for (const b of $("presets").children) b.className = ""; }
+  stop();
+  const trace = [], btrace = [];
+  const day = simulate(cfg(), state.seed, trace);
+  simulate({ ...PRESETS.Current, scale: state.scale, mtbf: state.mtbf, repair: state.repair }, state.seed, btrace);
+  run = { trace, day, times: trace.map(s => s.t) };
+  base = { trace: btrace, times: btrace.map(s => s.t) };
+  simT = 0; $("play").textContent = "Play day";
+  buildBoxes(); draw(); clearDay();
+  $("mWait").textContent = "–"; $("mNote").textContent = "Mean wait with its 95% confidence interval. Press \"Run 100 days\".";
+  drawStrip(null);
+}
+
+function at(r, t) {
+  let lo = 0, hi = r.times.length - 1, i = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (r.times[m] <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+  return i < 0 ? null : r.trace[i];
+}
+
+function buildBoxes() {
+  $("boxes").innerHTML = "";
+  const names = state.tellers.map(t => t.name).concat(state.table ? ["Info table"] : []);
+  for (const n of names) $("boxes").insertAdjacentHTML("beforeend", `<div class="box"><div class="n">${n}</div><div class="s">free</div></div>`);
+}
+const WORD = { busy: "serving", idle: "free", down: "broken", closed: "closed" };
+
+function draw() {
+  const s = at(run, simT);
+  const done = simT >= run.day.end;
+  const st = s ? s.counters.concat(s.table ? [s.table] : []) : state.tellers.map(() => "idle").concat(state.table ? ["idle"] : []);
+  [...$("boxes").children].forEach((b, i) => {
+    let v = done ? "closed" : st[i];
+    if (state.table && i === st.length - 1 && simT >= 180 && v === "idle") v = "closed";
+    const el = b.querySelector(".s"); el.className = "s " + v; el.textContent = WORD[v];
+  });
+  const q = s ? s.q2 : 0;
+  const shown = Math.min(q, 120);
+  const pr = Math.min(s ? s.prime : 0, shown);
+  $("dots").innerHTML = "<span class='dot p'></span>".repeat(pr) + "<span class='dot'></span>".repeat(shown - pr) + (q > shown ? ` <b>+${q - shown}</b>` : "");
+  $("sLine").textContent = q;
+  $("sServed").textContent = s ? s.served : 0;
+  $("sWait").textContent = (s ? s.meanWait : 0).toFixed(1);
+  $("clock").textContent = clock(simT);
+  drawChart();
+}
+
+function drawChart() {
+  const cv = $("chart"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 220;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const L = 40, R = 10, T = 10, B = 26;
+  const tMax = Math.max(run.day.end, base.trace.length ? base.trace[base.trace.length - 1].t : 0, 465) + 5;
+  const yMax = Math.max(10, ...run.trace.map(s => s.q2), ...base.trace.map(s => s.q2)) * 1.1;
+  const X = t => L + (W - L - R) * t / tMax, Y = v => T + (H - T - B) * (1 - v / yMax);
+  g.font = "12px system-ui"; g.fillStyle = "#5E5E5E"; g.strokeStyle = "#EDEDED"; g.lineWidth = 1;
+  for (let v = 0; v <= yMax; v += yMax > 60 ? 20 : yMax > 25 ? 10 : 5) {
+    g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(v, 8, Y(v) + 4);
+  }
+  for (let t = 0; t <= tMax; t += 60) g.fillText(clock(t), X(t) - 16, H - 8);
+  g.setLineDash([3, 3]); g.strokeStyle = "#8C8C8C";
+  g.beginPath(); g.moveTo(X(435), T); g.lineTo(X(435), H - B); g.stroke(); g.setLineDash([]);
+  g.fillText("no new tickets", X(435) + 4, T + 12);
+  const line = (r, color, upTo) => {
+    g.strokeStyle = color; g.lineWidth = 2.4; g.beginPath(); let prev = 0, started = false;
+    for (const s of r.trace) {
+      if (s.t > upTo) break;
+      if (!started) { g.moveTo(X(0), Y(0)); started = true; }
+      g.lineTo(X(s.t), Y(prev)); g.lineTo(X(s.t), Y(s.q2)); prev = s.q2;
+    }
+    if (started) g.lineTo(X(Math.min(upTo, tMax)), Y(prev));
+    g.stroke();
+  };
+  line(base, "#8C8C8C", simT); line(run, "#4A6380", simT);
+}
+
+function clearDay() { for (const k of ["dWait", "dMax", "d15", "dEnd", "dN", "dStaff"]) $(k).textContent = "–"; }
+function showDay() {
+  const d = run.day;
+  $("dWait").textContent = d.waitQ2.toFixed(1) + " min";
+  $("dMax").textContent = d.maxWait.toFixed(0) + " min";
+  $("d15").textContent = Math.round(100 * d.over15) + "%";
+  $("dEnd").textContent = clock(d.end);
+  $("dN").textContent = d.customers;
+  $("dStaff").textContent = d.staffHours.toFixed(1);
+}
+
+function frame(ts) {
+  if (!playing) return;
+  const dt = lastFrame ? (ts - lastFrame) / 1000 : 0; lastFrame = ts;
+  simT = Math.min(simT + dt * state.speed, run.day.end + 1);
+  draw();
+  if (simT >= run.day.end + 1) { stop(); showDay(); return; }
+  requestAnimationFrame(frame);
+}
+function play() {
+  if (simT >= run.day.end) { simT = 0; clearDay(); }
+  playing = true; lastFrame = 0; $("pause").disabled = false; $("play").textContent = "Play day";
+  requestAnimationFrame(frame);
+}
+function stop() { playing = false; $("pause").disabled = true; }
+
+function drawStrip(days) {
+  const cv = $("strip"), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = 90;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  if (!days) return;
+  const max = Math.max(10, ...days) * 1.05, X = v => 10 + (W - 20) * v / max;
+  g.fillStyle = "#4A6380";
+  days.forEach((v, i) => { g.globalAlpha = .55; g.beginPath(); g.arc(X(v), 12 + (i * 37 % 50), 3.2, 0, 7); g.fill(); });
+  g.globalAlpha = 1; g.fillStyle = "#5E5E5E"; g.font = "12px system-ui";
+  for (let v = 0; v <= max; v += max > 100 ? 50 : max > 40 ? 20 : max > 15 ? 5 : 2) g.fillText(v, X(v) - 4, H - 6);
+}
+
+function many() {
+  const r = manyDays(cfg(), 100);
+  $("mWait").textContent = `${r.wait[0].toFixed(1)} ± ${r.wait[1].toFixed(1)} min`;
+  $("mNote").textContent = `Over 100 simulated days. ${Math.round(100 * r.over15[0])}% of customers wait over 15 min. Each dot is one day's mean wait (min).`;
+  drawStrip(r.days);
+  runs.push({ label: label(), r });
+  renderRuns();
+}
+function renderRuns() {
+  $("runs").innerHTML = runs.map(({ label, r }) => `<tr><td>${label}</td>
+    <td class="num">${r.wait[0].toFixed(1)} ± ${r.wait[1].toFixed(1)}</td><td class="num">${Math.round(100 * r.over15[0])}%</td>
+    <td class="num">${r.staff[0].toFixed(1)}</td><td class="num">${clock(r.end[0])}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Each "Run 100 days" adds a row here, so you can compare setups.</td></tr>`;
+}
+
+$("play").onclick = play;
+$("pause").onclick = () => { if (playing) { stop(); $("play").textContent = "Resume"; } };
+$("skip").onclick = () => { stop(); simT = run.day.end + 1; draw(); showDay(); };
+$("many").onclick = many;
+$("clear").onclick = () => { runs = []; renderRuns(); };
+$("add").onclick = () => {
+  const used = new Set(state.tellers.map(t => t.name));
+  let k = 1; while (used.has(`Counter ${k}`)) k++;
+  state.tellers.push({ name: `Counter ${k}`, mean: 6.92, close: 465, fails: false });
+  state.tellers.sort((a, b) => a.name.localeCompare(b.name));
+  syncControls(); changed(true);
+};
+$("table").onchange = e => { state.table = e.target.checked; changed(true); };
+$("scale").oninput = e => { state.scale = +e.target.value; $("scaleV").textContent = `×${state.scale.toFixed(2)}`; };
+$("scale").onchange = () => changed(true);
+$("mtbf").oninput = e => { state.mtbf = +e.target.value; $("mtbfV").textContent = `${state.mtbf} min`; };
+$("mtbf").onchange = () => changed(true);
+$("repair").oninput = e => { state.repair = +e.target.value; $("repairV").textContent = `${state.repair} min`; };
+$("repair").onchange = () => changed(true);
+$("seed").onchange = e => { state.seed = Math.max(1, Math.round(+e.target.value) || 1); changed(); };
+$("rand").onclick = () => { state.seed = 1 + Math.floor(Math.random() * 100000); $("seed").value = state.seed; changed(); };
+$("speed").oninput = e => { state.speed = +e.target.value; };
+window.onresize = () => { draw(); };
+
+loadPreset("Current");
+renderRuns();
+</script>
+</body>
+</html>

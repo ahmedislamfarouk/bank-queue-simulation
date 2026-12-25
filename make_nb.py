@@ -142,7 +142,7 @@ c = [
     code("for k in ('Current', 'I', 'II', 'IIIb', 'IV'):\n"
          "    row = [replicate(k, R=R, arrival_scale=g)['wait_Q2'] for g in (1.0, 1.1, 1.2)]\n"
          "    print(f'{k:8s}', '   '.join(f'{m:6.2f} ± {h:4.2f}' for m, h in row))"),
-    md("**(c) The new counter's speed.** The paper does not give it. Alternative II with a slower new teller. At 12 min the wait matches the paper, but the teller would be far busier than the 59.78% in the paper's Table IV:"),
+    md("**(c) The new counter's speed.** The paper does not give it. Alternative II with a slower new teller. At 12 min the wait matches the paper. The same teller also fits III.a and IV but not III.b (`slow_teller` in `results.json`), and the paper's busy times cannot decide: 59.78% in II, 82.46% in IV for the same counter."),
     code("keep = SCENARIOS['II']['counters'][0]\n"
          "for mean in (6.92, 8.0, 10.0, 12.0):\n"
          "    SCENARIOS['II']['counters'][0] = ('Counter 1', mean, T_17, False)\n"
@@ -169,8 +169,8 @@ c = [
     md("## Conclusion\n"
        f"* The model reproduces the current bank (wait {W('Current')} min against 39.47) and alternative I ({W('I')} "
        "against 26.36).\n"
-       "* With a third counter our waits are about half the paper's. Five unlucky runs or a slow new teller do not explain "
-       "it; the cause stays open.\n"
+       "* With a third counter our waits are about half the paper's. Five unlucky runs do not explain it, a slow new teller explains "
+       "II, III.a and IV but not III.b; the cause stays open.\n"
        f"* Removing the table costs only {-ST['long']['dbar']:.2f} min (3000 days) and saves staff hours.\n"
        "* III.a and IV serve customers identically in our reading; only the paid hours differ.\n"
        f"* Five days give ±{RES['reps'][0]['hw']:.0f} min on the current wait: too few to rank close alternatives.\n"

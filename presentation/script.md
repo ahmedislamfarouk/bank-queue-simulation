@@ -2,7 +2,7 @@
 
 Timing at 130 words per minute, from the speaker notes of Bank_Simulation.pptx.
 
-## Farah: slides 1–10, the paper, what we did, the model and its data (about 4.1 min)
+## Farah: slides 1–10, the paper, what we did, the model and its data (about 4.2 min)
 
 **1. Modeling and Simulation of a Bank Queuing System**
 
@@ -26,7 +26,7 @@ This is the paper's result, the mean wait after each change. Each value comes fr
 
 **6. 1  What we did: the paper's study, step by step**
 
-So this is our project. The top row is the paper, the bottom row is us, with the same six steps. We took their measured inputs and repeated the chi-squared test. Instead of WITNESS we wrote our own program in Python. We checked it with a formula, with a second program and against the paper. We ran a hundred days instead of five, and used graphs and t-tests. The result: alternative four is confirmed.
+So this is our project. The top row is the paper, the bottom row is us, with the same six steps. We took their measured inputs and repeated the chi-squared test. Instead of WITNESS we wrote our own program in Python. We checked it with a formula, with a second program and against the paper. We ran a hundred days instead of five, and used graphs and t-tests. The result agrees with the paper: add a third counter and remove the table.
 
 **7. 2  The model: customers, lines and counters**
 
@@ -46,7 +46,7 @@ These are the inputs measured in that one day: exponential gaps for types one an
 
 Are the arrivals really exponential? The bars compare the paper's observed counts with the counts an exponential distribution expects. The chi-squared statistic is 10.96, the same as the paper's, and below the critical value 12.59 for six degrees of freedom. The p-value is 0.09. So we keep the null hypothesis: the data do not contradict exponential arrivals. Now Abdallah shows our simulator.
 
-## Abdallah: slides 11–15, our simulator and the live app (about 2.9 min)
+## Abdallah: slides 11–15, our simulator and the live page (about 2.9 min)
 
 **11. 3  Our simulator: the event loop**
 
@@ -78,7 +78,7 @@ Each dot is a person waiting. Counter 2 breaks down before eleven and a line sta
 
 Then we run a hundred days. The app gives every output as a mean with its 95 percent interval, next to today's bank with the same customers: the wait falls from 41 to 5 minutes. It also runs the paired t-test and gives the decision. Let me show it live. [live app] Now Moaaz shows how we checked it.
 
-## Moaaz: slides 16–21, how we checked it (about 3.3 min)
+## Moaaz: slides 16–21, how we checked it (about 3.4 min)
 
 **16. 4  Verification: the M/M/m special case**
 
@@ -94,7 +94,7 @@ Now the paper. It says its model had 129 customers a day; ours has 140. Who is r
 
 Five of the six tables give 141, the same as our simulation. For alternative four that works only if the run ended at 17:00. Alternative one is the odd one out, probably a misprint. So our customers match the paper's own results.
 
-**19. 4  Validation: today's bank matches the paper**
+**19. 4  Validation: today's wait matches the paper**
 
 Do the waits match? The paper's value is a mean of only five runs, so it is uncertain too, and the grey intervals show that. The t-test uses both uncertainties. The current bank agrees, p 0.92, and so does training. With a third counter our waits are about half of the paper's, and three of those four differ significantly. Next we look for the reason.
 
@@ -104,15 +104,15 @@ Maybe the paper just had five unlucky days. So we repeated its five-day experime
 
 **21. 4  Is it a slow new teller?**
 
-The paper never gives the new teller's speed; we assume 6.92 minutes. A teller at twelve minutes would give the paper's wait of nine minutes. But then the teller would be busy 83 percent of the shift, and the paper's own table says 60. So a slow teller is ruled out too. The cause stays open; it is probably a rule in the WITNESS model that the paper does not describe. Now Ahmed presents the results.
+The paper never gives the new teller's speed; we assume 6.92 minutes. So we tried slower tellers. At eleven or twelve minutes our waits reach the paper's in two, three a and four. But three b only reaches 24 minutes against 32. So a slow teller can explain part of the gap, not all of it, and without the authors' model file we cannot prove it. Even with that teller, alternative four waits 11 minutes and not 41, so the advice stays. Now Ahmed presents the results.
 
-## Ahmed: slides 22–33, the results in graphs and hypothesis tests (about 5.2 min)
+## Ahmed: slides 22–33, the results in graphs and hypothesis tests (about 5.4 min)
 
 **22. 5  Scatter diagrams: one day is one observation**
 
 Thank you Moaaz. First, what counts as one observation? A scatter diagram plots each value against the next. Customers one after another lie on a line: r one is 0.83. They wait together, so they are not independent.
 
-Days one after another are scattered: r one is 0.05, inside the bound 0.20. Days are independent, so every interval and test from here uses the hundred daily means.
+Days one after another are scattered: r one is 0.05, inside the bound 0.20. Each day has its own random numbers, so days are independent, and every interval and test from here uses the hundred daily means.
 
 **23. 5  Histogram: today's bank is slow and unpredictable**
 
@@ -120,11 +120,11 @@ The hundred daily means of the current bank, in ten bins. Days range from 5 to 1
 
 **24. 5  Time series: with two counters the line grows all day**
 
-The length of Q2 through the day, averaged over a hundred days. Today the line grows all day, because the customers bring 99 percent of the work two counters can do, and only shrinks after the tickets stop at 16:30. Training slows it, III.b helps only until one o'clock, and with three counters all day the line stays near two people.
+The length of Q2 through the day, averaged over a hundred days. Today the line grows all day, because the customers bring 99 percent of the work two counters can do, and 111 percent once the table closes. It only shrinks after the tickets stop at 16:30. Training slows it, III.b helps only until one o'clock, and with three counters all day the line stays near two people.
 
 **25. 5  Histograms: with IV most customers hardly wait**
 
-Every customer's wait, 13,403 customers for the current bank. Both histograms are skewed: today the mean is 42 minutes but the median only 27, and 61 percent wait over fifteen minutes. With alternative four, 82 percent wait under ten minutes and only 12 percent over fifteen.
+Every customer's wait, 13,403 customers of all days together for the current bank. Both histograms are skewed: today the mean is 42 minutes but the median only 27, and 61 percent wait over fifteen minutes. With alternative four, 82 percent wait under ten minutes and only 12 percent over fifteen.
 
 **26. 5  Box plots: a third counter tames the bad days**
 
@@ -152,7 +152,7 @@ II is less than a minute faster but needs 2.6 more staff hours for the table. II
 
 **31. Summary: a third counter and no table**
 
-To conclude, here are all six setups. A third counter all day cuts the wait from about 41 to 5 minutes, and the paired tests confirm it. Keeping the table saves less than a minute more, so we support the paper's choice. Today's bank matches the paper; the three-counter waits do not, and we showed that neither luck nor a slow teller explains it. And five runs are too few to rank close alternatives. Thank you.
+To conclude, here are all six setups. A third counter all day cuts the wait from about 41 to 5 minutes, and the paired tests confirm it. Keeping the table saves less than a minute more, so we support the paper's choice. Today's bank matches the paper; the three-counter waits are lower than the paper's, and a slow new teller explains only part of that. Two limits: all the data come from one observed day, and the new counter's speed is our assumption. Thank you.
 
 **32. References**
 
@@ -162,4 +162,4 @@ These are our sources.
 
 Thank you. We are happy to take questions.
 
-Total: 2011 words, about 15.5 minutes.
+Total: 2058 words, about 15.8 minutes.

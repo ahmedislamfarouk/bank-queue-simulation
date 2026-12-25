@@ -63,10 +63,11 @@ SCENARIOS = {
 # section II).
 
 
-def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, trace=None, plain=None):
+def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, trace=None, plain=None, log=None):
     """One working day of scenario sc. Returns a dict of the day's outputs.
 
-    trace: if a list is given, a snapshot of the bank is appended after every event (used by demo.py only).
+    trace: if a list is given, a snapshot of the bank is appended after every event (the demo video and the app).
+    log: if a list is given, every customer is added when called: (ticket time, type, called, server, leaves); server -1 = table.
     plain: (rate, stop time) replaces the three customer types by one exponential stream (verification only).
 
     Separate random streams for arrivals and for services (common random numbers): with the same seed every
@@ -136,6 +137,8 @@ def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, tr
         s = rs.expovariate(1 / c.mean)
         c.busy, c.busy_time, c.served = True, c.busy_time + s, c.served + 1
         push(now + s, "dep", i)
+        if log is not None:
+            log.append((tk, typ, now, i, now + s))
 
     def start_table():
         if table["busy"] or not q3 or now >= table_close:
@@ -145,6 +148,8 @@ def simulate(sc, seed, arrival_scale=1.0, mtbf=180.0, repair=12.0, grid=15.0, tr
         s = rs.uniform(9.5, 10.5)
         table["busy"], table["busy_time"], table["served"] = True, table["busy_time"] + s, table["served"] + 1
         push(now + s, "tdep")
+        if log is not None:
+            log.append((tk, 3, now, -1, now + s))
 
     def dispatch():
         free = [i for i, c in enumerate(counters) if can_serve(c)]
