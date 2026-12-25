@@ -91,6 +91,18 @@ def main():
     # numerical summaries and box plots of the daily mean wait, every alternative
     out["days"] = {k: dict(waits=dw[k], **summary(dw[k])) for k in ORDER}
 
+    # six performance metrics, one value per day: summaries, 95% intervals, and paired t-tests of the third counter (IV)
+    mv = {k: {m: [f(d) for d in days[k]] for m, _, f in B.METRICS} for k in ORDER}
+    crit = S.t.ppf(0.975, R - 1)
+    out["metrics"] = {k: {m: dict(summary(x), hw=crit * statistics.stdev(x) / math.sqrt(R)) for m, x in mv[k].items()} for k in ORDER}
+    out["metric_tests"] = []
+    for a, b in (("Current", "IV"), ("II", "IV")):
+        for m, _, _ in B.METRICS:
+            d = [x - y for x, y in zip(mv[a][m], mv[b][m])]
+            dm, sd = statistics.fmean(d), statistics.stdev(d)
+            out["metric_tests"].append(dict(a=a, b=b, metric=m, dbar=dm, sd=sd, hw=crit * sd / math.sqrt(R),
+                                            **t_test(dm / (sd / math.sqrt(R)), R - 1)))
+
     # every customer's wait: summaries and histograms (Current and IV)
     out["customers"] = {}
     for k in ("Current", "IV"):

@@ -290,3 +290,18 @@ def chi_squared(mean=3.89, cells=TABLE_I):
         e = n * p
         rows.append(dict(cls=f"{a}-{b}" if b is not None else f">{a}", p=p, expected=e, observed=o, chi=(o - e) ** 2 / e))
     return rows, sum(r["chi"] for r in rows), n
+
+
+def counters_busy(d):
+    """Busy minutes of all counters together, as a percentage of the minutes they were open."""
+    names = [k[5:] for k in d if k.startswith("busy ") and k != "busy Table"]
+    return 100 * sum(d[f"busy {c}"] * d[f"shift {c}"] for c in names) / sum(d[f"shift {c}"] for c in names)
+
+
+# the performance metrics of one day that the talk and the app summarise, plot and test: (key, name, value of a day)
+METRICS = [("wait", "Mean wait (min)", lambda d: d["wait_Q2"]),
+           ("longest", "Longest wait (min)", lambda d: d["max_wait"]),
+           ("over15", "Waited over 15 min (%)", lambda d: 100 * d["over15"]),
+           ("line", "Customers in line, mean", lambda d: d["len_Q2"]),
+           ("busy", "Counters busy (%)", counters_busy),
+           ("end", "Last customer leaves", lambda d: d["end"])]

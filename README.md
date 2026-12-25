@@ -98,6 +98,8 @@ day: 100 days per alternative.
 - **Histogram and CLT.** The 100 daily means are skewed. Their mean is still close to normal, so the t interval
   holds.
 - **Time series plot, histograms, numerical summaries and box plots** of every alternative.
+- **Six performance metrics** (mean and longest wait, share over 15 minutes, line length, busy counters, closing time): mean with
+  95% confidence interval, standard deviation, box plots, and a paired t-test each. The app shows the same for any bank you set up.
 - **χ² test** on the input data: 10.96 < 12.59, p = 0.09, H₀ kept.
 - **t-test against the paper**, counting the noise of its 5 runs too.
   - Current bank p = 0.92 and training p = 0.95: they agree.
@@ -139,9 +141,9 @@ and its outputs, and mostly graphs of the results. The code is in the backup sli
 | [`docs/light/`](docs/light/index.html), [`docs/sim.js`](docs/sim.js) | a light JavaScript version that opens at once; `node docs/test_sim.cjs` checks it against Python over 3000 days |
 | `figs.py`, `make_nb.py`, `make_report.py`, `presentation/*.py` | build the figures, notebook, report and slides from the JSON files |
 
-Talk split, about 15 minutes plus a minute of live app: Farah slides 1-10 (the paper, what we did, the model and its data),
-Abdallah 11-15 (the simulator and the app), Moaaz 16-21 (how we checked it), Ahmed 22-33 (the results in graphs and
-hypothesis tests).
+Talk split, about 17 minutes plus a minute of live app: Farah slides 1-10 (the paper, what we did, the model and its data),
+Abdallah 11-15 (the simulator and the app), Moaaz 16-22 (how we checked it, today's bank), Ahmed 23-35 (the designs compared with box plots,
+confidence intervals and hypothesis tests).
 
 ## Run it
 

@@ -117,7 +117,7 @@ def same_bank(a, b):
 def one_day(sc, seed, opts):
     d = B.simulate(sc, seed, **opts)
     keep = ("customers", "wait_Q2", "len_Q2", "over15", "max_wait", "end", "teller_min", "profile")
-    return {k: d[k] for k in keep}
+    return {k: v for k, v in d.items() if k in keep or k.startswith(("busy ", "shift "))}
 
 
 @st.cache_data(show_spinner=False, max_entries=200)
@@ -322,6 +322,69 @@ def line_chart(days):
         tooltip=["Bank", "Time", alt.Tooltip("Waiting", format=".1f")])).properties(height=290)
 
 
+METRIC = {name: (key, f) for key, name, f in B.METRICS}
+
+
+def shown(name, v):
+    """A value of this metric as text: the closing time is a time of day."""
+    return clock(v) if METRIC[name][0] == "end" else f"{v:.1f}"
+
+
+def interval(name, xs):
+    m, h = ci(xs)
+    return f"{shown(name, m)} ± {h:.0f} min" if METRIC[name][0] == "end" else f"{m:.1f} ± {h:.1f}"
+
+
+def paired(xs, ys):
+    """Paired t-test on x - y, the same day in two banks: mean difference, half-width, t, p. None if every day is identical."""
+    diff = [x - y for x, y in zip(xs, ys)]
+    if statistics.stdev(diff) < 1e-12:
+        return None
+    m, h = ci(diff)
+    t = m / (statistics.stdev(diff) / math.sqrt(len(diff)))
+    return m, h, t, t_tail(abs(t), len(diff) - 1)
+
+
+def p_text(p):
+    return "< 0.001" if p < 0.001 else f"{p:.3f}"
+
+
+def test_cells(xs, ys):
+    """The three cells of a table row: difference with interval, p, decision."""
+    r = paired(xs, ys)
+    return ("0", "", "Same every day") if r is None else (f"{r[0]:+.1f} ± {r[1]:.1f}".replace("-", "−"), p_text(r[3]), "Reject H₀" if r[3] < 0.05 else "Keep H₀")
+
+
+def box_chart(days, name):
+    """One box per bank: the middle half of the days, the median, and the lowest and highest day."""
+    key, f = METRIC[name]
+    df = pd.DataFrame([dict(Bank=b, v=f(d), Kind="Your bank" if b == "Your bank" else "Other") for b, ds in days.items() for d in ds])
+    ax = axis(tickCount=8)
+    if key == "end":
+        lo, hi = df.v.min(), df.v.max()
+        step = next(s for s in (30, 60, 120, 240, 480, 960) if (hi - lo) / s <= 9)
+        ax = axis(values=[v for v in range(-15, int(hi) + step, step) if v > lo - step], labelExpr=                  # -15 is 9:00
+                  "floor((datum.value + 555) / 60) % 24 + ':' + (((datum.value + 555) % 60) < 10 ? '0' : '') + ((datum.value + 555) % 60)")
+    return alt.Chart(df).mark_boxplot(extent="min-max", size=26, median=dict(color=INK, thickness=3, opacity=1), rule=dict(color=INK), ticks=dict(color=INK, size=14),
+                                      box=dict(stroke=INK, strokeWidth=1)).encode(
+        x=alt.X("v:Q", title=name + (" (h:min)" if key == "end" else "") + ", one value per day", axis=ax, scale=alt.Scale(zero=key != "end")),
+        y=alt.Y("Bank:N", sort=list(days), title="Bank setup", axis=axis(labelLimit=330, labelFontSize=14, grid=False)),
+        color=alt.Color("Kind:N", scale=alt.Scale(domain=["Other", "Your bank"], range=["#C9CDD1", "#9DB0C6"]), legend=None)
+    ).properties(height=48 * len(days) + 50)
+
+
+def stats_table(days, name):
+    """The numerical summary behind the box plot."""
+    key, f = METRIC[name]
+    rows = []
+    for b, ds in days.items():
+        xs = sorted(f(d) for d in ds)
+        q1, med, q3 = statistics.quantiles(xs, n=4, method="inclusive")
+        rows.append({"Bank": b, "Mean ± 95% interval": interval(name, xs), "Std deviation": f"{statistics.stdev(xs):.1f}" + (" min" if key == "end" else ""),
+                     "Lowest": shown(name, xs[0]), "Q1": shown(name, q1), "Median": shown(name, med), "Q3": shown(name, q3), "Highest": shown(name, xs[-1])})
+    st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
+
 def hist_chart(days):
     """How many days had which mean wait: one row per bank, the same bins."""
     top = max(d["wait_Q2"] for ds in days.values() for d in ds)
@@ -365,17 +428,23 @@ async def many(sc, opts):
     m, h = ci([d["wait_Q2"] for d in yours])
     with top:
         st.markdown(f"### Customers wait {m:.1f} ± {h:.1f} minutes on average")
-        fmt = [("Mean wait (min)", lambda d: d["wait_Q2"], 1), ("Waited over 15 min (%)", lambda d: 100 * d["over15"], 0),
-               ("Customers in line, mean", lambda d: d["len_Q2"], 1), ("Customers per day", lambda d: d["customers"], 0),
-               ("Staff hours paid per day", lambda d: d["teller_min"] / 60, 1)]
-        tab = {"Output, mean ± 95% interval": [f[0] for f in fmt] + ["Last customer leaves"]}
-        for name, ds in days.items():
-            tab[name] = ["{:.{p}f} ± {:.{p}f}".format(*ci([f(d) for d in ds]), p=p) for _, f, p in fmt]
-            e, eh = ci([d["end"] for d in ds])
-            tab[name].append(f"{clock(e)} ± {eh:.0f} min")
+        ds, two = days["Your bank"], len(days) == 2
+        more = [("Customers per day", lambda d: d["customers"]), ("Staff hours paid per day", lambda d: d["teller_min"] / 60)]
+        tab = []
+        for name, f in [(n, f) for n, (_, f) in METRIC.items()] + more:
+            show = (lambda xs, n=name: interval(n, xs)) if name in METRIC else (lambda xs: "{:.1f} ± {:.1f}".format(*ci(xs)))
+            mine = [f(d) for d in ds]
+            row = {"Mean ± 95% interval": name + (" (difference in min)" if name == "Last customer leaves" and two else "")}
+            if two:
+                old = [f(d) for d in days["Today's bank"]]
+                row["Today's bank"] = show(old)
+            row["Your bank"] = show(mine)
+            if two:
+                row["Today − yours"], row["p"], row["H₀: same mean"] = test_cells(old, mine)
+            tab.append(row)
         st.dataframe(pd.DataFrame(tab), hide_index=True, use_container_width=True)
         if len(days) == 2:
-            test_box([x["wait_Q2"] - y["wait_Q2"] for x, y in zip(days["Today's bank"], yours)])
+            test_box([d["wait_Q2"] for d in days["Today's bank"]], [d["wait_Q2"] for d in yours])
     with chart.container():
         l, r = st.columns(2, gap="large")
         l.markdown("**The mean settles as days are added**")
@@ -383,22 +452,24 @@ async def many(sc, opts):
         r.markdown("**The line through the day**")
         r.altair_chart(line_chart(days), use_container_width=True)
         st.markdown("**Good days and bad days**")
+        name = st.selectbox("Box plot of", list(METRIC), key="metric")
+        st.altair_chart(box_chart(days, name), use_container_width=True)
+        stats_table(days, name)
         st.altair_chart(hist_chart(days))
 
 
-def test_box(diff):
-    """Paired t-test on the daily differences: both banks get the same customers every day."""
-    m, h = ci(diff)
+def test_box(xs, ys):
+    """Paired t-test on the daily mean waits: both banks get the same customers every day."""
     st.markdown("**Paired t-test**, H₀: both banks have the same mean wait")
-    if statistics.stdev(diff) < 1e-12:
+    r = paired(xs, ys)
+    if r is None:
         st.write("The two banks are identical every day, so there is nothing to test.")
         return
-    t = m / (statistics.stdev(diff) / math.sqrt(len(diff)))
-    p = t_tail(abs(t), len(diff) - 1)
+    m, h, t, p = r
     c = st.columns(4)
     c[0].metric("Minutes saved per customer", f"{m:.1f} ± {h:.1f}")
     c[1].metric("t", f"{t:.2f}")
-    c[2].metric("p", "< 0.001" if p < 0.001 else f"{p:.3f}")
+    c[2].metric("p", p_text(p))
     c[3].metric("Decision at 5%", "Reject H₀" if p < 0.05 else "Keep H₀")
     st.caption("Your bank is " + ("faster" if m > 0 else "slower") + " than today's, and it is not luck." if p < 0.05 else
                "These days do not show a difference between the two banks.")
@@ -416,12 +487,12 @@ def compare(sc, opts):
     if not go and ss.get("done_c") != sig:
         st.info("Runs today's bank, the paper's alternatives and your own bank on the same customers.")
         return
-    bar, rows = st.empty(), []
+    bar, rows, days = st.empty(), [], {}
     as_paper = opts == dict(arrival_scale=1.0, mtbf=180.0, repair=12.0)
     for i, (name, (k, s)) in enumerate(banks.items()):
         if go:
             bar.progress(i / len(banks), f"Running {name}")
-        ds = [one_day(s, seed, opts) for seed in range(1, R + 1)]
+        ds = days[name] = [one_day(s, seed, opts) for seed in range(1, R + 1)]
         m, h = ci([d["wait_Q2"] for d in ds])
         rows.append(dict(Setup=name, Mean=m, Low=max(0, m - h), High=m + h, h=h, Paper=PAPER[k]["wait"] if k and as_paper else None,
                          over=100 * statistics.fmean(d["over15"] for d in ds), end=clock(statistics.fmean(d["end"] for d in ds)),
@@ -449,6 +520,17 @@ def compare(sc, opts):
     if as_paper:
         out.insert(2, "Paper (min)", ["" if pd.isna(v) else f"{v:.1f}" for v in df.Paper])
     st.dataframe(out, hide_index=True, use_container_width=True)
+    st.markdown("**Box plots and tests**")
+    name = st.selectbox("Performance metric", list(METRIC), key="metric_c")
+    st.altair_chart(box_chart(days, name), use_container_width=True)
+    stats_table(days, name)
+    f = METRIC[name][1]
+    first, *rest = days
+    base_xs = [f(d) for d in days[first]]
+    cells = {b: test_cells(base_xs, [f(d) for d in days[b]]) for b in rest}
+    st.markdown("**Paired t-tests against today's bank**, H₀: the same mean" + (", difference in minutes" if name == "Last customer leaves" else ""))
+    st.dataframe(pd.DataFrame({"Setup": rest, "Today − setup, ± 95% interval": [cells[b][0] for b in rest], "p": [cells[b][1] for b in rest],
+                               "Decision at 5%": [cells[b][2] for b in rest]}), hide_index=True, use_container_width=True)
 
 
 # ---- the page ---------------------------------------------------------------------------------------------------------

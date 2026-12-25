@@ -281,10 +281,10 @@ def clock(m):
 
 
 def profile(A, x, y, w, h, keys=("Current", "I", "IIIb", "IV")):
-    ax = Ax(A, (x, y, w, h), (0, 600), (0, 22), [(m, clock(m)) for m in range(0, 601, 120)],
-            [(v, f"{v}") for v in (0, 5, 10, 15, 20)], xlabel="Time of day (h:min)", ylabel="Customers waiting in Q2")
-    for m, lab, yy in ((435, "tickets stop", 21.2), (465, "counter 2 closes", 19.2)):
-        A.fx(ax.seg([(m, 0), (m, 22)], C["NOTE"], 1.0, "--"), "fade", 0.1, 0.3)
+    ax = Ax(A, (x, y, w, h), (0, 600), (0, 26), [(m, clock(m)) for m in range(0, 601, 120)],
+            [(v, f"{v}") for v in (0, 5, 10, 15, 20, 25)], xlabel="Time of day (h:min)", ylabel="Customers waiting in Q2")
+    for m, lab, yy in ((435, "tickets\nstop", 24.6), (465, "counter 2\ncloses", 24.6)):
+        A.fx(ax.seg([(m, 0), (m, 26)], C["NOTE"], 1.0, "--"), "fade", 0.1, 0.3)
         A.fx(ax.text(m + (6 if m > 450 else -6), yy, lab, 14, "left" if m > 450 else "right", "center", color=C["NOTE"]), "fade", 0.1, 0.3)
     st = {"Current": (DARK, "-", 2.8), "I": (GREY, "--", 2.4), "IIIb": (GREY, ":", 2.6), "IV": (ACC, "-", 3.2),
           "II": (ACC, "-", 3.2)}
@@ -298,7 +298,7 @@ def profile(A, x, y, w, h, keys=("Current", "I", "IIIb", "IV")):
         end[k] = (ts[j], pr[j])
     for i, k in enumerate(keys):
         col, ls, lw = st[k]
-        yy = 20.5 - 2.0 * i
+        yy = 24.8 - 1.9 * i
         A.fx(ax.seg([(12, yy), (52, yy)], col, lw, ls), "fade", 2.4 + 0.3 * i, 0.3)
         A.fx(ax.text(60, yy, f"{LABEL[k]}   mean wait {SC[k]['wait_Q2'][0]:.1f} min", 16, "left", "center", k == "IV",
                      color=col if col != GREY else DARK), "fade", 2.4 + 0.3 * i, 0.3)
@@ -450,7 +450,7 @@ def speed(A, x, y, w, h):
         xv = meets(R["slow_teller"]["II" if key == "II" else "IV"], v)
         A.fx(ax.mark(xv, v, DARK, "D", 12, face=DARK), "zoom", 1.4, 0.3)
         A.fx(ax.text(xv - (0.15 if key == "IIIa" else 0), v + dy, f"{lab}  {v:.1f}", 18, "right" if key == "IIIa" else "center", "top" if dy < 0 else "bottom", True, color=C["NOTE"]), "fade", 1.5, 0.3)
-    A.fx(ax.text(6.95, 28.4, "◆  the paper's waits    III.b in the paper  32.1, above this chart", 18, "left", "center", color=C["NOTE"]), "fade", 1.5, 0.3)
+    A.fx(ax.text(6.95, 28.6, "◆  the paper's waits, III.b is at 32.1", 18, "left", "center", color=C["NOTE"]), "fade", 1.5, 0.3)
 
 
 def little(A, x, y, w, h):
@@ -574,6 +574,64 @@ def boxes(A, x, y, w, h):
         A.fx(ax.mark(i + 0.42, pw, C["NOTE"], "D", 7, face=C["NOTE"]), "zoom", t + 0.2, 0.3)
 
 
+class Small(Ax):
+    """The same axes for a figure of several panels."""
+    TITLE = 23
+
+
+def _at(*hours):
+    return [(60 * v - 555, clock(60 * v - 555)) for v in hours]
+
+
+# axis name, limits and ticks of each metric: for the box plots, then for the intervals of the means
+PANEL = {"wait": ("Mean wait (min)", None, ((0, 50), [0, 15, 30, 45])),
+         "longest": ("Longest wait (min)", None, ((0, 160), [0, 50, 100, 150])),
+         "over15": ("Over 15 min (%)", ((0, 100), [0, 25, 50, 75, 100]), ((0, 75), [0, 25, 50, 75])),
+         "line": ("Customers in line", ((0, 30), [0, 10, 20, 30]), ((0, 12), [0, 4, 8, 12])),
+         "busy": ("Counters busy (%)", ((40, 105), [40, 60, 80, 100]), ((60, 100), [60, 70, 80, 90, 100])),
+         "end": ("Last one leaves (h:min)", ((400, 860), _at(17, 19, 21, 23)), ((435, 600), _at(17, 18, 19)))}
+
+
+def _panels(A, x, y, w, h, names, cols, which):
+    gx, gy, rows = 0.5, 0.35, math.ceil(len(names) / cols)
+    pw, ph = (w - gx * (cols - 1)) / cols, (h - gy * (rows - 1)) / rows
+    for j, m in enumerate(names):
+        lab, *lim = PANEL[m]
+        ylim, tk = lim[which]
+        ax = Small(A, (x + j % cols * (pw + gx), y + j // cols * (ph + gy), pw, ph), (-0.6, len(ORDER) - 0.4), ylim,
+                   [(i, LABEL[k]) for i, k in enumerate(ORDER)], [v if isinstance(v, tuple) else (v, f"{v}") for v in tk],
+                   xlabel=SETUP, ylabel=lab, tfs=10)
+        yield j, m, ax
+
+
+def metric_boxes(A, x, y, w, h):
+    """Box plots of four more metrics, one value per simulated day (lowest, quartiles, median, highest)."""
+    for j, m, ax in _panels(A, x, y, w, h, ("line", "over15", "busy", "end"), 2, 0):
+        for i, k in enumerate(ORDER):
+            s = ST["metrics"][k][m]
+            with ax.group(f"box {m} {k}") as g:
+                for a, b in (("min", "q1"), ("q3", "max")):
+                    ax.seg([(i, s[a]), (i, s[b])], C["INK"], 1.3)
+                for a in ("min", "max"):
+                    ax.seg([(i - 0.12, s[a]), (i + 0.12, s[a])], C["INK"], 1.3)
+                ax.box(i - 0.27, i + 0.27, s["q1"], s["q3"], OURS_T, C["INK"], 0.9)
+                ax.seg([(i - 0.27, s["median"]), (i + 0.27, s["median"])], ACC, 2.6)
+            A.fx(g, "fade", 0.3 + 0.3 * j + 0.1 * i, 0.4)
+
+
+def metric_cis(A, x, y, w, h):
+    """The mean of every metric with its 95% interval from 100 days."""
+    for j, m, ax in _panels(A, x, y, w, h, tuple(PANEL), 3, 1):
+        for i, k in enumerate(ORDER):
+            s, col = ST["metrics"][k][m], ACC if k == "IV" else DARK if k != "Current" else C["INK"]
+            with ax.group(f"interval {m} {k}") as g:
+                ax.seg([(i, s["mean"] - s["hw"]), (i, s["mean"] + s["hw"])], col, 3.0)
+                for e in (-1, 1):
+                    ax.seg([(i - 0.13, s["mean"] + e * s["hw"]), (i + 0.13, s["mean"] + e * s["hw"])], col, 2.0)
+                ax.mark(i, s["mean"], col, "o", 8, face=col)
+            A.fx(g, "fade", 0.3 + 0.2 * j + 0.08 * i, 0.4)
+
+
 def diffs(A, x, y, w, h):
     """Paired differences d = A - B with their 95% intervals: an interval that holds 0 keeps H0 (equal means)."""
     rows = [p for p in ST["paired"]]
@@ -615,7 +673,7 @@ def vs_paper(A, x, y, w, h):
         A.fx(ax.seg([(i + 0.16, lo), (i + 0.16, hi)], DARK, 3.0), "wipe-u", t + 0.15, 0.35)
         A.fx(ax.mark(i + 0.16, v["paper"], DARK, "D", 9, face=DARK), "zoom", t + 0.15, 0.3)
         A.fx(ax.text(i + 0.04, max(v["mean"] + v["hw"], hi) + 1.2, ("differs\n" if v["reject"] else "borderline\n" if v["p"] < 0.1 else "agrees\n") + _ptxt(v["p"]),
-                     17, "center", "bottom", v["reject"], color="C92025" if v["reject"] else ACC, ls=1.1), "fade",
+                     15, "center", "bottom", v["reject"], color="C92025" if v["reject"] else ACC, ls=1.1), "fade",
              t + 0.3, 0.3)
 
 

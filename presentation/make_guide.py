@@ -18,9 +18,9 @@ WPM = 130
 ST = json.loads((HERE.parent / "stats.json").read_text())
 WHO = [("Farah", 1, 10, "the paper, what we did, the model and its data"),
        ("Abdallah", 11, 15, "our simulator and the live page"),
-       ("Moaaz", 16, 21, "how we checked it"),
-       ("Ahmed", 22, 33, "the results in graphs and hypothesis tests")]
-LAST = 33                      # slides after this are backup, not timed
+       ("Moaaz", 16, 22, "how we checked it, and today's bank"),
+       ("Ahmed", 23, 35, "the designs compared in graphs and hypothesis tests")]
+LAST = 35                      # slides after this are backup, not timed
 
 prs = Presentation(HERE / "Bank_Simulation.pptx")
 slides = []
@@ -118,7 +118,7 @@ QA = {
                                                       "its standard error is s/√5. The test uses s√(1/100 + 1/5)."),
         ("III.b has p = 0.050, reject or not?", "It is just above 0.05, so we keep H0 and call it borderline. The 600 "
                                                 "repeated experiments put it at 1.5%, so it probably differs too.")],
-    "4  Is it bad luck in five runs?": [
+    "Backup: is it bad luck in five runs?": [
         ("Why 600 experiments?", "3000 simulated days cut into groups of five, the paper's sample size. It needs no normal "
                                  "distribution, only counting.")],
     "4  Is it a slow new teller?": [
@@ -145,6 +145,19 @@ QA = {
         ("The days are not normal. Is the t interval valid?", "The central limit theorem: the mean of 100 days is close "
                                                               "to normal even if the days are skewed. The lecture says "
                                                               "n above 30 is enough for skewed data.")],
+    "5  Statistics: six metrics for today's bank and IV": [
+        ("How is the interval made?", "Mean plus or minus t times s over root n, with n = 100 days and t = 1.98."),
+        ("Can counters be busy more than 100%?", "On very full days, yes: we divide by the shift, and a teller stays after closing to finish the customer."),
+        ("Why does s of 'counters busy' go up with IV?", "Today the counters are nearly always full, so there is little room to vary. With IV it depends on how busy the day is.")],
+    "5  Box plots: the other metrics tell the same story": [
+        ("What do the box and the lines mean?", "The box holds the middle half of the days, the thick line is the median, the ends are the lowest and highest day."),
+        ("Is it bad that IV's counters are only 70% busy?", "No. Service comes at random, so the free 30% is what clears a rush before the next one.")],
+    "5  Confidence intervals: every metric, every setup": [
+        ("If two intervals overlap, are the means equal?", "Not necessarily. These are separate intervals; the paired test on the same days is sharper, and that is the next section.")],
+    "6  Paired t-tests: IV beats today on every metric": [
+        ("Why test so many metrics?", "To see that the advice does not depend on one measure. Against today all six p values are below 0.001, so even a Bonferroni correction for twelve tests (0.05 / 12 = 0.004) changes nothing there."),
+        ("And II against IV with that correction?", "Then no difference is significant in 100 days. For the wait we ran 3000 days: II is 0.73 ± 0.12 min faster, real but small."),
+        ("Are the daily values normal?", "Not exactly, but the test uses the mean of 100 daily differences, which is close to normal by the central limit theorem.")],
     "5  Box plots: a third counter tames the bad days": [
         ("Why does III.b have such a high box?", "Counter 1 leaves at 13:00 and the afternoon is busiest, so the line "
                                                  "grows again like in the current bank.")],
@@ -218,15 +231,15 @@ ran every alternative for 100 simulated days. The results are analysed with the 
 <li>IV: +{R['cost']['IV']['teller_h'] - R['cost']['Current']['teller_h']:.1f} staff hours, −{R['cost']['Current']['wait_h'] - R['cost']['IV']['wait_h']:.0f} customer hours of waiting per day.</li></ul>
 <h2>Handovers</h2><ul><li>Farah ends slide 10: “Now Abdallah shows our simulator.”</li>
 <li>Abdallah ends slide 15, after the live app: “Now Moaaz shows how we checked it.”</li>
-<li>Moaaz ends slide 21: “Now Ahmed presents the results.”</li>
-<li>Slides 34–46 are backup, with all the code: show them only if asked.</li></ul>
+<li>Moaaz ends slide 22: “Now Ahmed compares the designs.”</li>
+<li>Slides 36–50 are backup, with all the code: show them only if asked.</li></ul>
 <h2>The live page, on slide 15 (about two minutes)</h2><ul>
 <li>Before the talk: open <b>ahmedislamfarouk.github.io/bank-queue-simulation</b>, scroll once to the end so the app loads, and scroll back up.</li>
 <li>Press the <b>→</b> key (or the clicker) once per step: tickets, the table, the line, the breakdown, 12:15, the growing line, the third counter, why it helps, closing time, the 100 days, the test. ← goes back.</li>
 <li>Stop at <b>Now change the bank</b>. Set Counters to 2 and Clock to about 16:00 and the line fills the hall. Set Counters back to 3 and it is almost gone. The simulator with every input is one step further.</li>
 <li>No internet in the room? Run <b>streamlit run app.py</b> in the project folder. It is the same simulator, without the 3D story.</li>
 <li>Watch one day: press <b>Play the day</b>. The line grows on the left and stays short on the right. Any click stops the clock.</li>
-<li>Run many days: press <b>Run 100 days</b>. Read the mean wait and the decision of the test.</li>
+<li>Run many days: press <b>Run 100 days</b>. The table gives every metric with its 95% interval, the difference and the test. Scroll down for the box plots and pick another metric.</li>
 <li>If there is time, set Counter 1 to work until 13:00 and run again: the wait goes up.</li>
 <li>If it does not start, stay on the slides: the video on slide 14 shows the same day.</li></ul></div>""")
     for s, img in zip(slides, imgs):
